@@ -1,0 +1,477 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "פורטל מנויים";
+}
+
+<style>
+    * {
+        box-sizing: border-box;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    body {
+        margin: 0;
+        background: #f4f7fb;
+    }
+
+    .header {
+        background: #0b5ed7;
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 32px;
+        font-weight: bold;
+    }
+
+    .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit,minmax(300px,1fr));
+        gap: 25px;
+        padding: 40px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 20px;
+        padding: 30px;
+        box-shadow: 0 5px 20px rgba(0,0,0,.15);
+        text-align: center;
+    }
+
+        .card h2 {
+            color: #0b5ed7;
+            margin-top: 0;
+        }
+
+        .card button,
+        .save,
+        .back {
+            border: none;
+            padding: 12px 25px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .card button {
+            background: #0b5ed7;
+            color: white;
+        }
+
+            .card button:hover {
+                background: #084298;
+            }
+
+    .page {
+        display: none;
+        background: white;
+        margin: 20px auto;
+        max-width: 900px;
+        padding: 30px;
+        border-radius: 20px;
+        box-shadow: 0 5px 20px rgba(0,0,0,.15);
+    }
+
+    input,
+    select {
+        width: 100%;
+        padding: 12px;
+        margin-bottom: 15px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+    }
+
+    .save {
+        background: #198754;
+        color: white;
+    }
+
+    .back {
+        background: #6c757d;
+        color: white;
+        margin-right: 10px;
+    }
+
+    .status {
+        margin-top: 12px;
+        padding: 15px;
+        border-radius: 12px;
+        display: none;
+        font-weight: bold;
+        transition: all .4s ease;
+    }
+
+        .status.ok {
+            display: block;
+            background: #d1e7dd;
+            color: #0f5132;
+        }
+
+        .status.err {
+            display: block;
+            background: #f8d7da;
+            color: #842029;
+        }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+
+    th,
+    td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: right;
+    }
+
+    th {
+        background: #eef4ff;
+    }
+</style>
+
+<div class="header" onclick="goHome()"
+     style="cursor:pointer;">
+    פורטל ניהול מנויים
+</div>
+
+
+<div style="padding:15px;text-align:center;color:green;">
+    @Html.Raw(Model.Message)
+</div>
+
+<div class="cards" id="homeCards">
+
+    <div class="card">
+        <h2>➕ יצירת מנוי</h2>
+        <p>פתיחת מנוי חדש במערכת</p>
+        <button onclick="showPage('newMember')">פתח</button>
+    </div>
+
+
+
+    <div class="card">
+        <h2>🔎 חיפוש מנוי</h2>
+        <p>איתור ועדכון מנוי קיים</p>
+        <button onclick="showPage('search')">פתח</button>
+    </div>
+
+</div>
+
+<div class="page" id="newMember">
+
+    <h2>יצירת מנוי חדש</h2>
+
+    <input id="Name" placeholder="שם מלא" />
+    <input id="iden" placeholder="תעודת זהות" />
+    <input id="LP" placeholder="לוחית רישוי" />
+
+
+    <button class="save" onclick="saveMember()">שמור מנוי</button>
+    <button class="back" onclick="goHome()">חזרה</button>
+
+    <div id="newMemberStatus" class="status"></div>
+
+</div>
+
+
+<div class="page" id="search">
+
+    <h2>חיפוש מנוי</h2>
+
+    <input id="searchTerm"
+           placeholder="שם / תעודת זהות / לוחית רישוי"
+           oninput="searchMembers()" />
+
+    <button class="back"
+            onclick="goHome()">
+        חזרה
+    </button>
+
+    <div id="searchResults"></div>
+
+</div>
+
+
+<script>
+
+    function showPage(id) {
+
+        document.querySelectorAll('.page').forEach(function (p) {
+            p.style.display = 'none';
+        });
+
+        document.getElementById('homeCards').style.display = 'none';
+
+        document.getElementById(id).style.display = 'block';
+
+        if (id === 'search') {
+
+            document.getElementById('searchTerm').value = '';
+
+            document.getElementById('searchResults').innerHTML = '';
+
+            document.getElementById('searchTerm').focus();
+        }
+
+        if (id === 'newMember') {
+
+            document.getElementById('Name').focus();
+        }
+    }
+
+    function goHome() {
+
+        document.querySelectorAll('.page').forEach(function (p) {
+            p.style.display = 'none';
+        });
+
+        document.getElementById('homeCards').style.display = 'grid';
+    }
+
+    async function saveMember() {
+
+        const status =
+            document.getElementById('newMemberStatus');
+
+        if (!status)
+            return;
+
+        status.className = 'status ok';
+
+        status.style.background =
+            'linear-gradient(135deg,#0d6efd,#6610f2)';
+
+        status.style.color = 'white';
+
+        status.innerHTML =
+            '⏳ שומר נתונים...';
+
+        const body = {
+
+            fullName:
+                document.getElementById('Name').value,
+
+            tz:
+                document.getElementById('iden').value,
+
+            carNumber:
+                document.getElementById('LP').value
+        };
+
+        try {
+
+            const response =
+                await fetch('/save-member', {
+
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify(body)
+                });
+
+            if (response.ok) {
+
+                const msg =
+                    await response.text();
+
+                status.className = 'status ok';
+
+                status.style.background =
+                    'linear-gradient(135deg,#198754,#20c997)';
+
+                status.style.color = 'white';
+
+                status.innerHTML =
+                    '✅ ' + msg;
+
+                document.getElementById('Name').value = '';
+                document.getElementById('iden').value = '';
+                document.getElementById('LP').value = '';
+
+                document.getElementById('Name').focus();
+
+                setTimeout(() => {
+
+                    goHome();
+
+                    status.className = 'status';
+                    status.innerHTML = '';
+                    status.style.opacity = '1';
+
+                }, 1500);
+            }
+            else {
+
+                status.className = 'status err';
+
+                status.style.background = '';
+
+                status.innerHTML =
+                    '❌ שגיאה בשמירת המנוי';
+            }
+        }
+        catch {
+
+            status.className = 'status err';
+
+            status.style.background = '';
+
+            status.innerHTML =
+                '❌ שגיאת תקשורת מול השרת';
+        }
+    }
+       
+    let searchTimer;
+
+    function searchMembers() {
+
+        clearTimeout(searchTimer);
+
+        searchTimer = setTimeout(async () => {
+
+            const term =
+                document.getElementById('searchTerm')
+                    .value.trim();
+
+            const resultsDiv =
+                document.getElementById('searchResults');
+
+            if (term.length < 1) {
+
+                if (term.length < 1) {
+
+                    resultsDiv.innerHTML =
+                        '';
+
+                    return;
+                }
+
+                return;
+            }
+
+            try {
+
+                const response =
+                    await fetch('/search-member?term=' +
+                        encodeURIComponent(term));
+
+                const data =
+                    await response.json();
+
+                if (data.length === 0) {
+
+                    resultsDiv.innerHTML =
+                        '<div style="padding:10px;">לא נמצאו תוצאות</div>';
+
+                    return;
+                }
+
+                let html = `
+                    <table>
+                        <tr>
+                               <th>שם מלא</th>
+                               <th>ת"ז</th>
+                               <th>מספר רכב</th>
+                               <th>פעולות</th>
+                        </tr>
+                `;
+
+                data.forEach(member => {
+
+                    html += `
+            <tr>
+                <td>${member.fullName}</td>
+                <td>${member.tz}</td>
+                <td>${member.carNumber}</td>
+
+                <td>
+                    <button
+                        style="
+                            background:#dc3545;
+                            color:white;
+                            border:none;
+                            padding:8px 12px;
+                            border-radius:6px;
+                            cursor:pointer;
+                        "
+                        onclick="deleteSubscription(
+                            ${member.id},
+                            ${member.benutzerNr},
+                            ${member.kartenNr}
+                        )">
+                        🗑 מחק
+                    </button>
+                </td>
+            </tr>
+        `;
+                });
+                html += '</table>';
+
+                resultsDiv.innerHTML = html;
+            }
+            catch {
+
+                resultsDiv.innerHTML =
+                    '<div style="color:red;">שגיאת חיפוש</div>';
+            }
+
+        }, 300);
+    }
+
+
+    async function deleteSubscription(id, benutzerNr, kartenNr) {
+
+
+
+        try {
+
+            const response = await fetch('/delete-member', {
+
+                method: 'POST',
+
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+
+                body: JSON.stringify({
+                    id: id,
+                    benutzerNr: benutzerNr,
+                    kartenNr: kartenNr
+                })
+            });
+
+            if (response.ok) {
+
+                const resultsDiv =
+                    document.getElementById('searchResults');
+
+                resultsDiv.innerHTML =
+                    '<div style="background:#d1e7dd;color:#0f5132;padding:15px;border-radius:10px;">✅ המנוי נמחק בהצלחה</div>';
+
+                document.getElementById('searchTerm').value = '';
+
+                setTimeout(() => {
+
+                    resultsDiv.innerHTML = '';
+
+                }, 3000);
+            }
+            else {
+
+                const txt = await response.text();
+
+                alert('❌ ' + txt);
+            }
+        }
+        catch {
+
+            alert('❌ שגיאת תקשורת');
+        }
+    }
+</script>

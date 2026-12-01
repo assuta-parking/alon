@@ -1,0 +1,31 @@
+# Build results (תיקיות קומפילציה)
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio & User-specific files (הגדרות אישיות של המחשב)
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Playwright & Testing logs (לוגים של כלי הבדיקות שלך)
+.playwright-mcp/
+playwright-report/
+test-results/
+
+# Secrets & Local config (אם יש סיסמאות או הגדרות מקומיות רגישות - אופציונלי)
+# appsettings.Development.json
