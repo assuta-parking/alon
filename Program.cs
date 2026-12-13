@@ -48,15 +48,11 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
         lastName = fullName.Substring(spaceIndex + 1).Trim();
     }
 
-
-
     DateTime endDate = new DateTime(2099, 12, 31, 23, 59, 59);
     if (!string.IsNullOrWhiteSpace(member.EndDate) && DateTime.TryParse(member.EndDate, out DateTime parsedEnd))
     {
         endDate = parsedEnd.Date.AddDays(1).AddSeconds(-1);
     }
-
-
 
     using SqlConnection connection = new(cs);
     await connection.OpenAsync();
@@ -98,10 +94,6 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
             visitorTypeId = (Guid)typeRes;
         }
 
-
-
-
-
         using (var visCmd = new SqlCommand(@"
             INSERT INTO Visitors (VisitorId, VisitorTypeId, Name, LastName, IdNumber, PhoneNumber1, IsAnonymousVisitor, IsSiteVisitor, Active)
             VALUES (@VisitorId, @VisitorTypeId, @Name, @LastName, @IdNumber, @Phone1, 0, 0, 1)", connection, tran))
@@ -123,11 +115,6 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
             avCmd.Parameters.AddWithValue("@VisitorId", visitorId);
             await avCmd.ExecuteNonQueryAsync();
         }
-
-
-
-
-
 
         using (var rmCmd = new SqlCommand(@"
             INSERT INTO RegisteredMembers (RegisteredMemberId, AuthorizedVisitorId, DepartmentId, IsDepartmentMember, IsDeleted)
@@ -176,8 +163,6 @@ app.MapGet("/search-member",
     async (string term, IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
     var logger = loggerFactory.CreateLogger("SearchMember");
-    var correlationId = Guid.NewGuid();
-
     string cs = configuration.GetConnectionString("LprConnection") ?? "";
 
     const string sql = @"
@@ -189,43 +174,33 @@ SELECT
     v.IdNumber,
 
     CASE
-        WHEN v.PhoneNumber1 IS NOT NULL
-             AND v.PhoneNumber1 <> ''
-             AND v.PhoneNumber2 IS NOT NULL
-             AND v.PhoneNumber2 <> ''
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+             AND v.PhoneNumber2 IS NOT NULL AND v.PhoneNumber2 <> ''
         THEN v.PhoneNumber1 + ', ' + v.PhoneNumber2
-
-        WHEN v.PhoneNumber1 IS NOT NULL
-             AND v.PhoneNumber1 <> ''
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
         THEN v.PhoneNumber1
-
         ELSE v.PhoneNumber2
     END AS PhoneNumber,
 
     d.Name AS DepartmentName,
 
-    STRING_AGG(
-        CAST(rc.CarNumber AS varchar(20)),
-        ', '
-    ) AS Cars,
+    STRING_AGG(CAST(rc.CarNumber AS varchar(20)), ', ') AS Cars,
 
     CONVERT(
         varchar(10),
-        MIN(rc.EndDate),
+        COALESCE(MIN(saa.EndTime), MIN(rc.EndDate)),
         103
     ) AS MembershipEndDate
 
 FROM RegisteredMembers rm
-
 JOIN Departments d
     ON d.DepartmentId = rm.DepartmentId
-
 JOIN AuthorizedVisitors av
     ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
-
 JOIN Visitors v
     ON v.VisitorId = av.VisitorId
-
+LEFT JOIN SingleAccessAuthorizations saa
+    ON saa.SingleAccessAuthorizationId = av.SingleAccessAuthorizationId
 LEFT JOIN RegisteredCars rc
     ON rc.VisitorId = av.VisitorId
     AND rc.IsDeleted = 0
@@ -246,29 +221,20 @@ GROUP BY
     v.Name,
     v.LastName,
     v.IdNumber,
-
     CASE
-        WHEN v.PhoneNumber1 IS NOT NULL
-             AND v.PhoneNumber1 <> ''
-             AND v.PhoneNumber2 IS NOT NULL
-             AND v.PhoneNumber2 <> ''
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+             AND v.PhoneNumber2 IS NOT NULL AND v.PhoneNumber2 <> ''
         THEN v.PhoneNumber1 + ', ' + v.PhoneNumber2
-
-        WHEN v.PhoneNumber1 IS NOT NULL
-             AND v.PhoneNumber1 <> ''
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
         THEN v.PhoneNumber1
-
         ELSE v.PhoneNumber2
     END,
-
     d.Name
 
-
-
 HAVING COUNT(rc.CarId) > 0
-ORDER BY CASE WHEN MIN(rc.EndDate) IS NULL THEN 1 ELSE 0 END, MIN(rc.EndDate) ASC";
-
-
+ORDER BY
+    CASE WHEN COALESCE(MIN(saa.EndTime), MIN(rc.EndDate)) IS NULL THEN 1 ELSE 0 END,
+    COALESCE(MIN(saa.EndTime), MIN(rc.EndDate)) ASC";
 
     List<object> results = new();
 
@@ -278,35 +244,23 @@ ORDER BY CASE WHEN MIN(rc.EndDate) IS NULL THEN 1 ELSE 0 END, MIN(rc.EndDate) AS
         await connection.OpenAsync();
 
         using SqlCommand command = new(sql, connection);
-
         command.Parameters.AddWithValue("@term", "%" + term + "%");
 
         using SqlDataReader reader = await command.ExecuteReaderAsync();
-
-        int registeredMemberIdOrdinal = reader.GetOrdinal("RegisteredMemberId");
-        int departmentIdOrdinal = reader.GetOrdinal("DepartmentId");
-        int nameOrdinal = reader.GetOrdinal("Name");
-        int lastNameOrdinal = reader.GetOrdinal("LastName");
-        int idNumberOrdinal = reader.GetOrdinal("IdNumber");
-        int phoneNumberOrdinal = reader.GetOrdinal("PhoneNumber");
-        int departmentNameOrdinal = reader.GetOrdinal("DepartmentName");
-        int carsOrdinal = reader.GetOrdinal("Cars");
-        int membershipEndDateOrdinal = reader.GetOrdinal("MembershipEndDate");
 
         while (await reader.ReadAsync())
         {
             results.Add(new
             {
-                registeredMemberId = reader.IsDBNull(registeredMemberIdOrdinal) ? null : reader.GetValue(registeredMemberIdOrdinal).ToString(),
-                departmentId = reader.IsDBNull(departmentIdOrdinal) ? null : reader.GetValue(departmentIdOrdinal).ToString(),
-                name = reader.IsDBNull(nameOrdinal) ? null : reader.GetString(nameOrdinal),
-                lastName = reader.IsDBNull(lastNameOrdinal) ? null : reader.GetString(lastNameOrdinal),
-                idNumber = reader.IsDBNull(idNumberOrdinal) ? null : reader.GetValue(idNumberOrdinal).ToString(),
-                phoneNumber = reader.IsDBNull(phoneNumberOrdinal) ? null : reader.GetString(phoneNumberOrdinal),
-
-                departmentName = reader.IsDBNull(departmentNameOrdinal) ? null : reader.GetString(departmentNameOrdinal),
-                cars = reader.IsDBNull(carsOrdinal) ? null : reader.GetString(carsOrdinal),
-                membershipEndDate = reader.IsDBNull(membershipEndDateOrdinal) ? null : reader.GetString(membershipEndDateOrdinal)
+                registeredMemberId = reader.IsDBNull(0) ? null : reader.GetValue(0).ToString(),
+                departmentId = reader.IsDBNull(1) ? null : reader.GetValue(1).ToString(),
+                name = reader.IsDBNull(2) ? null : reader.GetString(2),
+                lastName = reader.IsDBNull(3) ? null : reader.GetString(3),
+                idNumber = reader.IsDBNull(4) ? null : reader.GetValue(4).ToString(),
+                phoneNumber = reader.IsDBNull(5) ? null : reader.GetString(5),
+                departmentName = reader.IsDBNull(6) ? null : reader.GetString(6),
+                cars = reader.IsDBNull(7) ? null : reader.GetString(7),
+                membershipEndDate = reader.IsDBNull(8) ? null : reader.GetString(8)
             });
         }
 
@@ -314,10 +268,8 @@ ORDER BY CASE WHEN MIN(rc.EndDate) IS NULL THEN 1 ELSE 0 END, MIN(rc.EndDate) AS
     }
     catch (SqlException ex)
     {
-        logger.LogError(ex, "Failed to search members. CorrelationId: {CorrelationId}", correlationId);
-        return Results.Problem(
-            detail: "אירעה שגיאה בחיפוש",
-            statusCode: StatusCodes.Status500InternalServerError);
+        logger.LogError(ex, "Failed to search members");
+        return Results.Problem("אירעה שגיאה בחיפוש");
     }
 });
 
@@ -350,6 +302,8 @@ app.MapGet("/departments", async (IConfiguration configuration) =>
 
     return Results.Json(list);
 });
+
+
 
 app.MapPost("/update-member", async (
     UpdateLprMemberRequest request,
@@ -384,17 +338,22 @@ app.MapPost("/update-member", async (
     try
     {
         Guid visitorId;
+        Guid? singleAccessAuthId = null;
+
         using (var getVisCmd = new SqlCommand(@"
-            SELECT av.VisitorId
+            SELECT av.VisitorId, av.SingleAccessAuthorizationId
             FROM RegisteredMembers rm
             JOIN AuthorizedVisitors av ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
             WHERE rm.RegisteredMemberId = @RegisteredMemberId", connection, tran))
         {
             getVisCmd.Parameters.AddWithValue("@RegisteredMemberId", registeredMemberId);
-            var res = await getVisCmd.ExecuteScalarAsync();
-            if (res == null || res == DBNull.Value)
+            using var r = await getVisCmd.ExecuteReaderAsync();
+            if (!await r.ReadAsync())
                 return Results.NotFound("המנוי לא נמצא");
-            visitorId = (Guid)res;
+
+            visitorId = r.GetGuid(0);
+            if (!r.IsDBNull(1))
+                singleAccessAuthId = r.GetGuid(1);
         }
 
         if (Guid.TryParse(request.DepartmentId, out Guid departmentId))
@@ -433,6 +392,19 @@ app.MapPost("/update-member", async (
             endDate = parsedDate.Date.AddDays(1).AddSeconds(-1);
         }
 
+        // סנכרון התאריך בהרשאת הגישה האישית (SingleAccessAuthorizations)
+        if (endDate.HasValue && singleAccessAuthId.HasValue)
+        {
+            using var updateSaaCmd = new SqlCommand(@"
+                UPDATE SingleAccessAuthorizations
+                SET EndTime = @EndDate
+                WHERE SingleAccessAuthorizationId = @SaaId", connection, tran);
+
+            updateSaaCmd.Parameters.AddWithValue("@EndDate", endDate.Value);
+            updateSaaCmd.Parameters.AddWithValue("@SaaId", singleAccessAuthId.Value);
+            await updateSaaCmd.ExecuteNonQueryAsync();
+        }
+
         string[] cars = (request.Cars ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -444,7 +416,7 @@ app.MapPost("/update-member", async (
             using (var existingCmd = new SqlCommand(@"
                 SELECT TOP 1 CarTypeId, StartDate
                 FROM RegisteredCars
-                WHERE VisitorId = @VisitorId", connection, tran))
+                WHERE VisitorId = @VisitorId AND IsDeleted = 0", connection, tran))
             {
                 existingCmd.Parameters.AddWithValue("@VisitorId", visitorId);
                 using var r = await existingCmd.ExecuteReaderAsync();
@@ -455,7 +427,7 @@ app.MapPost("/update-member", async (
                 }
             }
 
-            using (var delCarsCmd = new SqlCommand("DELETE FROM RegisteredCars WHERE VisitorId = @VisitorId", connection, tran))
+            using (var delCarsCmd = new SqlCommand("DELETE FROM RegisteredCars WHERE VisitorId = @VisitorId AND IsDeleted = 0", connection, tran))
             {
                 delCarsCmd.Parameters.AddWithValue("@VisitorId", visitorId);
                 await delCarsCmd.ExecuteNonQueryAsync();
@@ -468,13 +440,13 @@ app.MapPost("/update-member", async (
                     (
                         CarId, VisitorId, CarNumber, CarTypeId,
                         CreationTime, IsPresent, Active, IsRestrict,
-                        UpdateTime, StartDate, EndDate, IsDeleted
+                        UpdateTime, StartDate, EndDate, SingleAccessAuthorizationID, IsDeleted
                     )
                     VALUES
                     (
                         NEWID(), @VisitorId, @CarNumber, @CarTypeId,
                         GETDATE(), 0, 1, 0,
-                        GETDATE(), @StartDate, @EndDate, 0
+                        GETDATE(), @StartDate, @EndDate, @SaaId, 0
                     )", connection, tran);
 
                 insCarCmd.Parameters.AddWithValue("@VisitorId", visitorId);
@@ -482,6 +454,7 @@ app.MapPost("/update-member", async (
                 insCarCmd.Parameters.AddWithValue("@CarTypeId", carTypeId);
                 insCarCmd.Parameters.AddWithValue("@StartDate", (object?)startDate ?? DBNull.Value);
                 insCarCmd.Parameters.AddWithValue("@EndDate", (object?)endDate ?? DBNull.Value);
+                insCarCmd.Parameters.AddWithValue("@SaaId", (object?)singleAccessAuthId ?? DBNull.Value);
                 await insCarCmd.ExecuteNonQueryAsync();
             }
         }
@@ -490,7 +463,7 @@ app.MapPost("/update-member", async (
             using var updateDateCmd = new SqlCommand(@"
                 UPDATE RegisteredCars
                 SET EndDate = @EndDate, UpdateTime = GETDATE()
-                WHERE VisitorId = @VisitorId", connection, tran);
+                WHERE VisitorId = @VisitorId AND IsDeleted = 0", connection, tran);
 
             updateDateCmd.Parameters.AddWithValue("@EndDate", endDate.Value);
             updateDateCmd.Parameters.AddWithValue("@VisitorId", visitorId);
@@ -507,6 +480,12 @@ app.MapPost("/update-member", async (
         return Results.Problem("שגיאה בעדכון הנתונים: " + ex.Message);
     }
 });
+
+
+
+
+
+
 
 app.MapPost("/delete-member", async (
     DeleteLprMemberRequest request,
@@ -541,8 +520,6 @@ app.MapPost("/delete-member", async (
     }
 });
 
-
-
 app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
     var logger = loggerFactory.CreateLogger("MemberMovements");
@@ -562,21 +539,20 @@ app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration
                     WHEN sp.PathName IN ('EX41', 'EX42') THEN N' (יציאה)'
                     ELSE N''
                 END AS GateName,
-            CAST(rcAll.CarNumber AS varchar(20)) AS CarNumber
+            CAST(rcMember.CarNumber AS varchar(20)) AS CarNumber
         FROM RegisteredMembers rm
-        JOIN AuthorizedVisitors av
-            ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
-        JOIN RegisteredCars rcMember
-            ON rcMember.VisitorId = av.VisitorId
-        JOIN RegisteredCars rcAll
-            ON rcAll.CarNumber = rcMember.CarNumber
-        JOIN CarMovementTransactions t
-            ON t.CarId = rcAll.CarId
-        JOIN SitePaths sp
-            ON sp.PathId = t.PathId
+        JOIN AuthorizedVisitors av ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
+        JOIN RegisteredCars rcMember ON rcMember.VisitorId = av.VisitorId
+        JOIN SitePaths sp ON sp.PathName IN ('EN21', 'EN22', 'EN31', 'EX41', 'EX42')
+        JOIN CarMovementTransactions t ON t.PathId = sp.PathId
+        LEFT JOIN CarMovementImageRecognitions ir ON ir.TransactionId = t.TransactionId
+        LEFT JOIN RegisteredCars rcAll ON rcAll.CarId = t.CarId
         WHERE rm.RegisteredMemberId = @RegisteredMemberId
           AND t.StartTime IS NOT NULL
-          AND sp.PathName IN ('EN21', 'EN22', 'EN31', 'EX41', 'EX42')
+          AND (
+              CAST(rcAll.CarNumber AS varchar(20)) = CAST(rcMember.CarNumber AS varchar(20))
+              OR ir.RecognizedCarNumber = CAST(rcMember.CarNumber AS varchar(20))
+          )
         ORDER BY t.StartTime DESC";
 
     List<object> list = new();
@@ -608,9 +584,6 @@ app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration
         return Results.Problem("שגיאה בטעינת היסטוריית מעברים: " + ex.Message);
     }
 });
-
-
-
 
 app.Run();
 
