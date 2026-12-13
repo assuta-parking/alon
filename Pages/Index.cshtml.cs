@@ -16,7 +16,7 @@ namespace parking_project.Pages
 
         public async Task OnGetAsync()
         {
-            string cs = _configuration.GetConnectionString("DefaultConnection") ?? "";
+            string cs = _configuration.GetConnectionString("LprConnection") ?? "";
 
             try
             {
@@ -26,8 +26,6 @@ namespace parking_project.Pages
                 builder.ConnectTimeout = 5;
                 builder.Encrypt = false;
                 builder.TrustServerCertificate = true;
-
-                //Message += "DataSource = " + builder.DataSource;
 
                 await using SqlConnection conn =
                     new SqlConnection(builder.ConnectionString);

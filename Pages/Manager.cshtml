@@ -1,0 +1,201 @@
+﻿@page
+@model parking_project.Pages.ManagerModel
+
+@{
+    ViewData["Title"] = "פורטל מנהל";
+}
+
+<style>
+
+    body {
+        background: #f4f7fb;
+        margin: 0;
+        font-family: 'Segoe UI';
+    }
+
+    .header {
+        background: #0b5ed7;
+        color: white;
+        text-align: center;
+        font-size: 32px;
+        font-weight: bold;
+        padding: 20px;
+    }
+
+    .page {
+        background: white;
+        margin: 20px;
+        padding: 20px;
+        border-radius: 20px;
+        box-shadow: 0 5px 20px rgba(0,0,0,.15);
+    }
+
+    input {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    th, td {
+        border: 1px solid #ddd;
+        padding: 10px;
+        text-align: right;
+    }
+
+    th {
+        background: #eef4ff;
+    }
+
+</style>
+
+<div class="header">
+    פורטל מנהל
+</div>
+
+<div class="page">
+
+    <input id="searchTerm"
+           placeholder="חיפוש לפי שם / ת״ז / רכב / מחלקה" />
+
+    <div id="results">
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>שם</th>
+                    <th>ת"ז</th>
+                    <th>רכב</th>
+                    <th>מחלקה</th>
+                    <th>תוקף</th>
+                    <th>פעולות</th>
+                </tr>
+
+            </thead>
+
+            <tbody id="membersBody">
+            </tbody>
+
+        </table>
+
+
+        <script>
+
+            async function loadMembers() {
+
+                const response =
+                    await fetch('/manager-members');
+
+                const data =
+                    await response.json();
+
+                const tbody =
+                    document.getElementById('membersBody');
+
+                let html = '';
+
+                data.forEach(member => {
+
+
+                    const expiry =
+                        new Date(member.expiryDate);
+
+                    const today =
+                        new Date();
+
+                    const diffDays =
+                        Math.ceil(
+                            (expiry - today) /
+                            (1000 * 60 * 60 * 24)
+                        );
+
+                    let rowColor = '#d1e7dd';
+
+                    if (diffDays < 0)
+                        rowColor = '#f8d7da';
+
+                    else if (diffDays <= 3)
+                        rowColor = '#fff3cd';
+
+                    html += `
+                    <tr>
+
+                        <td>${member.fullName}</td>
+
+                        <td>${member.tz ?? ''}</td>
+
+                        <td>${member.carNumber ?? ''}</td>
+
+                        <td>${member.department ?? ''}</td>
+
+                        <td>${member.expiryDate}</td>
+
+            <td>
+
+            <button onclick="editMember(${member.benutzerNr})">
+             ✏️
+            </button>
+
+            <button onclick="showMovements(${member.benutzerNr})">
+             🚗
+            </button>
+
+            <button onclick="deleteMember(${member.benutzerNr})">
+             🗑
+            </button>
+
+            </td>
+
+                    </tr>`;
+                });
+
+                tbody.innerHTML = html;
+            }
+
+            window.onload = loadMembers;
+
+
+            function editMember(id) {
+
+                alert('עריכת מנוי: ' + id);
+            }
+
+            async function showMovements(id) {
+
+                const response =
+                    await fetch('/member-movements?userNo=' + id);
+
+                const data =
+                    await response.json();
+
+                let msg = '';
+
+                data.forEach(m => {
+
+                    msg +=
+                        m.time +
+                        ' - ' +
+                        m.movement +
+                        '\n';
+                });
+
+                alert(msg || 'לא נמצאו תנועות');
+            }
+
+            function deleteMember(id) {
+
+                alert('מחיקה: ' + id);
+            }
+
+        </script>
+    </div>
+
+</div>
