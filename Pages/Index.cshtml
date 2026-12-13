@@ -550,12 +550,11 @@
 
 
 
-
-        async function exportAllMembersToCsv() {
+    async function exportAllMembersToCsv() {
         document.getElementById('headerMenuDropdown').style.display = 'none';
         try {
             const res = await fetch('/export-members');
-            if (!res.ok) return alert('שגיאה בייצוא הנתונים לאקסל');
+            if (!res.ok) return alert('שגיאה בייצוא הנתונים');
             const rows = await res.json();
             if (!rows || rows.length === 0) return alert('לא נמצאו מנויים פעילים לייצוא');
 
@@ -568,87 +567,89 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
 
-            let bodyRows = '';
-            rows.forEach((m, i) => {
-                const fullName = ((m.name || '') + ' ' + (m.lastName || '')).trim();
-                const bg = i % 2 === 1 ? '#F1F5F9' : '#FFFFFF';
-                const rawDate = m.membershipEndDate || '';
+            let expiredCount = 0;
+            let soonCount = 0;
+            let tableRows = '';
 
-                let dateStyle = `background:${bg};`;
-                const parts = rawDate.split('/');
+            rows.forEach((m) => {
+                const fullName = ((m.name || '') + ' ' + (m.lastName || '')).trim() || '-';
+                const rawDate = m.membershipEndDate || 'ללא הגבלה';
+                let badgeClass = 'badge-ok';
+
+                const parts = (m.membershipEndDate || '').split('/');
                 if (parts.length === 3) {
                     const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
                     if (d.getFullYear() < 2090) {
                         if (d < today) {
-                            dateStyle = 'background:#F8D7DA;color:#842029;font-weight:bold;';
+                            badgeClass = 'badge-exp';
+                            expiredCount++;
                         } else if (d <= twoWeeks) {
-                            dateStyle = 'background:#FFF3CD;color:#664D03;font-weight:bold;';
+                            badgeClass = 'badge-soon';
+                            soonCount++;
                         }
                     }
                 }
 
-                bodyRows += `<tr style="height:26pt;background:${bg};font-size:12pt;">
-                    <td style="font-weight:bold;">${esc(fullName)}</td>
-                    <td style="mso-number-format:'\\@@';">${esc(m.idNumber)}</td>
-                    <td style="mso-number-format:'\\@@';">${esc(m.phoneNumber)}</td>
-                    <td style="mso-number-format:'\\@@';font-weight:bold;">${esc(m.cars)}</td>
-                    <td style="color:#0B5ED7;font-weight:bold;">${esc(m.departmentName)}</td>
-                    <td style="${dateStyle}">${esc(rawDate || 'ללא הגבלה')}</td>
-                </tr>`;
+                tableRows += '<tr>' +
+                    '<td class="fw-bold">' + esc(fullName) + '</td>' +
+                    '<td class="text-muted">' + esc(m.idNumber || '-') + '</td>' +
+                    '<td class="text-muted">' + esc(m.phoneNumber || '-') + '</td>' +
+                    '<td class="car-cell">' + esc(m.cars || '-') + '</td>' +
+                    '<td><span class="badge ' + badgeClass + '">' + esc(rawDate) + '</span></td>' +
+                    '<td><span class="dept-pill">' + esc(m.departmentName || '-') + '</span></td>' +
+                '</tr>';
             });
 
-            const html = `
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
-      xmlns:x="urn:schemas-microsoft-com:office:excel"
-      xmlns="http://w3.org" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<!--[if gte mso 9]>
-<xml>
-  <x:ExcelWorkbook>
-    <x:ExcelWorksheets>
-      <x:ExcelWorksheet>
-        <x:Name>מנויים פעילים</x:Name>
-        <x:WorksheetOptions>
-          <x:DisplayRightToLeft/>
-          <x:FreezePanes/>
-          <x:FrozenNoSplit/>
-          <x:SplitHorizontal>1</x:SplitHorizontal>
-          <x:TopRowBottomPane>1</x:TopRowBottomPane>
-          <x:ActivePane>2</x:ActivePane>
-        </x:WorksheetOptions>
-      </x:ExcelWorksheet>
-    </x:ExcelWorksheets>
-  </x:ExcelWorkbook>
-</xml>
-<![endif]-->
-<style>
-  table { border-collapse: collapse; font-family: 'Segoe UI', Arial, sans-serif; direction: rtl; }
-  th, td { border: 1px solid #CBD5E1; padding: 8px 14px; text-align: center; vertical-align: middle; }
-  th { background: #0B5ED7; color: #FFFFFF; font-size: 13pt; font-weight: bold; height: 32pt; }
-</style>
-</head>
-<body>
-  <table>
-    <thead>
-      <tr>
-        <th x:autofilter="all">שם מלא</th>
-        <th x:autofilter="all">תעודת זהות</th>
-        <th x:autofilter="all">טלפון</th>
-        <th x:autofilter="all">מספרי רכב</th>
-        <th x:autofilter="all">מחלקה</th>
-        <th x:autofilter="all">תוקף מנוי</th>
-      </tr>
-    </thead>
-    <tbody>${bodyRows}</tbody>
-  </table>
-</body>
-</html>`;
 
-            const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+
+
+            const todayStr = new Date().toLocaleDateString('he-IL');
+            const docParts = [
+                '<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">',
+                '<title>דוח מנויים פעילים - ' + todayStr + '</title>',
+                '<style>',
+                '*{box-sizing:border-box;font-family:"Segoe UI",Tahoma,sans-serif;}',
+                'body{margin:0;background:#f1f5f9;color:#1e293b;padding:24px;}',
+                '.container{max-width:1280px;margin:0 auto;background:#fff;border-radius:20px;box-shadow:0 10px 30px rgba(15,23,42,.08);overflow:hidden;}',
+                '.top-bar{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;padding:24px 30px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;}',
+                '.top-bar h1{margin:0;font-size:24px;}',
+                '.stats{display:flex;gap:12px;flex-wrap:wrap;}',
+                '.stat-box{background:rgba(255,255,255,.12);padding:8px 16px;border-radius:12px;font-size:13px;font-weight:600;}',
+                '.toolbar{padding:18px 24px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}',
+                '.search-box{flex:1;min-width:240px;padding:11px 18px;border:1.5px solid #cbd5e1;border-radius:50px;font-size:15px;outline:none;}',
+                '.search-box:focus{border-color:#0b5ed7;box-shadow:0 0 0 3px rgba(11,94,215,.15);}',
+                '.print-btn{background:#0b5ed7;color:#fff;border:none;padding:11px 20px;border-radius:50px;font-weight:600;cursor:pointer;font-size:14px;}',
+                '.table-wrap{max-height:72vh;overflow:auto;}',
+                'table{width:100%;border-collapse:collapse;text-align:center;}',
+                'thead th{position:sticky;top:0;background:#e2e8f0;color:#0f172a;padding:14px 10px;font-size:14px;font-weight:700;z-index:2;border-bottom:2px solid #cbd5e1;}',
+                'tbody td{padding:11px 10px;border-bottom:1px solid #f1f5f9;font-size:14px;}',
+                'tbody tr:nth-child(even){background:#f8fafc;}',
+                'tbody tr:hover{background:#eff6ff;}',
+                '.fw-bold{font-weight:700;color:#0f172a;}',
+                '.text-muted{color:#64748b;}',
+                '.car-cell{font-weight:700;letter-spacing:.5px;color:#1e293b;}',
+                '.dept-pill{background:#dbeafe;color:#1e40af;padding:4px 12px;border-radius:20px;font-weight:600;font-size:13px;display:inline-block;}',
+                '.badge{padding:4px 12px;border-radius:20px;font-weight:700;font-size:13px;display:inline-block;}',
+                '.badge-ok{background:#dcfce7;color:#166534;}',
+                '.badge-soon{background:#fef3c7;color:#92400e;}',
+                '.badge-exp{background:#fee2e2;color:#991b1b;}',
+                '</style></head><body>',
+                '<div class="container">',
+                '<div class="top-bar"><div><h1>דוח מנויים פעילים במערכת</h1><div style="font-size:13px;opacity:.8;margin-top:4px;">הופק בתאריך: ' + todayStr + '</div></div>',
+                '<div class="stats"><div class="stat-box">סה"כ מנויים: ' + rows.length + '</div><div class="stat-box" style="color:#fde047;">פג תוקף בקרוב: ' + soonCount + '</div><div class="stat-box" style="color:#fca5a5;">פג תוקף: ' + expiredCount + '</div></div></div>',
+                '<div class="toolbar"><input class="search-box" id="filterInput" placeholder="חיפוש חופשי בכל העמודות (שם, רכב, ת&quot;ז, טלפון או מחלקה)..." oninput="filterRows()">',
+                '<button class="print-btn" onclick="window.print()">הדפסה / שמירה כ-PDF</button></div>',
+                '<div class="table-wrap"><table id="membersTable"><thead><tr>',
+                '<th>שם מלא</th><th>תעודת זהות</th><th>טלפון</th><th>מספרי רכב</th><th>תוקף מנוי</th><th>מחלקה</th>',
+                '</tr></thead><tbody>' + tableRows + '</tbody></table></div></div>',
+                '<script>function filterRows(){const q=document.getElementById("filterInput").value.toLowerCase();document.querySelectorAll("#membersTable tbody tr").forEach(r=>{r.style.display=r.textContent.toLowerCase().includes(q)?"":"none";});}<\/script>',
+                '</body></html>'
+            ];
+
+            const blob = new Blob([docParts.join('')], { type: 'text/html;charset=utf-8;' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
-            link.download = 'מנויים_' + new Date().toISOString().slice(0, 10) + '.xls';
+            link.download = 'דוח_מנויים_' + new Date().toISOString().slice(0, 10) + '.html';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -656,8 +657,6 @@
             alert('שגיאת תקשורת מול השרת בעת הייצוא');
         }
     }
-
-
 
 
 
