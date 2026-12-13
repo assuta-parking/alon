@@ -17,6 +17,7 @@
     }
 
     .header {
+        position: relative;
         background: #0b5ed7;
         color: white;
         padding: 16px;
@@ -25,6 +26,69 @@
         font-weight: bold;
         box-shadow: 0 2px 10px rgba(0,0,0,0.1);
     }
+
+    .menu-container {
+        position: absolute;
+        left: 18px;
+        top: 50%;
+        transform: translateY(-50%);
+    }
+
+    .menu-dots-btn {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.15);
+        color: white;
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+
+        .menu-dots-btn:hover {
+            background: rgba(255, 255, 255, 0.28);
+        }
+
+    .menu-dropdown {
+        display: none;
+        position: absolute;
+        left: 0;
+        top: 46px;
+        background: white;
+        min-width: 175px;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+        border: 1px solid #e2e8f0;
+        padding: 6px;
+        z-index: 999;
+        text-align: right;
+    }
+
+    .menu-item {
+        width: 100%;
+        background: none;
+        border: none;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: #1e293b;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: background 0.15s;
+    }
+
+        .menu-item:hover {
+            background: #f1f5f9;
+            color: #0b5ed7;
+        }
 
     .cards {
         display: grid;
@@ -302,37 +366,18 @@
             background: #dc3545;
         }
 
-    @@media (max-width: 1050px) {
-        .page {
-            width: 98%;
-            padding: 14px;
-        }
-
-        th {
-            font-size: 12px;
-            padding: 10px 4px;
-        }
-
-        td {
-            padding: 6px 3px;
-        }
-
-        .cell-input,
-        .cell-select {
-            padding: 5px 4px;
-            font-size: 12px;
-        }
-
-        .btn-update,
-        .btn-delete {
-            padding: 5px 7px;
-            font-size: 11px;
-        }
-    }
 
 
 
-        /* כפתור עגול להיסטוריית מעברים */
+
+
+
+
+
+
+
+   
+   
     .btn-history {
         width: 32px;
         height: 32px;
@@ -356,7 +401,6 @@
             transform: scale(1.06);
         }
 
-    /* חלון צף (Modal) להיסטוריית מעברים */
     .modal-overlay {
         display: none;
         position: fixed;
@@ -413,14 +457,17 @@
     .modal-body {
         overflow-y: auto;
     }
-
-
-
-
 </style>
+
 
 <div class="header" onclick="goHome()" style="cursor:pointer;">
     פורטל ניהול מנויים
+    <div class="menu-container" onclick="event.stopPropagation()">
+        <button class="menu-dots-btn" title="אפשרויות נוספות" onclick="toggleHeaderMenu(event)">&#8942;</button>
+        <div class="menu-dropdown" id="headerMenuDropdown">
+            <button class="menu-item" onclick="exportAllMembersToCsv()">&#128202; ייצוא לאקסל</button>
+        </div>
+    </div>
 </div>
 
 <div style="padding:15px;text-align:center;color:green;font-weight:600;">
@@ -429,57 +476,51 @@
 
 <div class="cards" id="homeCards">
     <div class="card">
-        <h2>➕ יצירת מנוי</h2>
+        <h2>&#10133; יצירת מנוי</h2>
         <p>פתיחת מנוי חדש במערכת</p>
         <button onclick="showPage('newMember')">פתח</button>
     </div>
 
     <div class="card">
-        <h2>🔎 חיפוש מנוי</h2>
+        <h2>&#128270; חיפוש מנוי</h2>
         <p>איתור ועדכון מנוי קיים</p>
         <button onclick="showPage('search')">פתח</button>
     </div>
 </div>
 
+
+
+
+
+
 <div class="page" id="newMember">
     <h2>יצירת מנוי חדש</h2>
-
     <input class="form-input" id="Name" placeholder="שם מלא (אופציונלי)" />
     <input class="form-input" id="iden" placeholder="תעודת זהות (אופציונלי)" />
     <input class="form-input" id="Phone" placeholder="טלפון (אופציונלי)" />
-    <input class="form-input" id="LP" placeholder="לוחית רישוי (אופציונלי)" />
+    <input class="form-input" id="LP" placeholder="לוחית רישוי (חובה - ספרה אחת ומעלה)" />
     <select class="form-input" id="NewDept"></select>
     <input class="form-input" id="EndDate" type="date" value="2099-12-31" />
-
     <button class="save" onclick="saveMember()">שמור מנוי</button>
     <button class="back" onclick="goHome()">חזרה</button>
-
     <div id="newMemberStatus" class="status"></div>
 </div>
 
 <div class="page" id="search">
     <h2>חיפוש מנוי</h2>
-
     <div class="search-bar">
-        <input class="form-input"
-               id="searchTerm"
-               placeholder="שם / תעודת זהות / לוחית רישוי"
-               oninput="searchMembers()" />
+        <input class="form-input" id="searchTerm" placeholder="שם / תעודת זהות / לוחית רישוי" oninput="searchMembers()" />
         <button class="back" onclick="goHome()">חזרה</button>
     </div>
-
     <div id="searchStatus" class="status" style="margin-bottom:15px;"></div>
     <div id="searchResults"></div>
 </div>
-
-
-
 
 <div class="modal-overlay" id="historyModal" onclick="if(event.target === this) closeHistoryModal()">
     <div class="modal-box">
         <div class="modal-header">
             <h3 id="historyModalTitle">היסטוריית מעברים במחסום</h3>
-            <button class="modal-close" onclick="closeHistoryModal()">✕</button>
+            <button class="modal-close" onclick="closeHistoryModal()">?</button>
         </div>
         <div class="modal-body" id="historyModalBody"></div>
     </div>
@@ -487,16 +528,145 @@
 
 
 
+
+
+
+
+
+
 <script>
     let cachedDepartments = [];
+
+    function toggleHeaderMenu(e) {
+        e.stopPropagation();
+        const dd = document.getElementById('headerMenuDropdown');
+        dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+    }
+
+    document.addEventListener('click', () => {
+        const dd = document.getElementById('headerMenuDropdown');
+        if (dd) dd.style.display = 'none';
+    });
+
+
+
+
+        async function exportAllMembersToCsv() {
+        document.getElementById('headerMenuDropdown').style.display = 'none';
+        try {
+            const res = await fetch('/export-members');
+            if (!res.ok) return alert('שגיאה בייצוא הנתונים לאקסל');
+            const rows = await res.json();
+            if (!rows || rows.length === 0) return alert('לא נמצאו מנויים פעילים לייצוא');
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const twoWeeks = new Date(today.getTime() + 14 * 24 * 60 * 60 * 1000);
+
+            const esc = (s) => String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            let bodyRows = '';
+            rows.forEach((m, i) => {
+                const fullName = ((m.name || '') + ' ' + (m.lastName || '')).trim();
+                const bg = i % 2 === 1 ? '#F1F5F9' : '#FFFFFF';
+                const rawDate = m.membershipEndDate || '';
+
+                let dateStyle = `background:${bg};`;
+                const parts = rawDate.split('/');
+                if (parts.length === 3) {
+                    const d = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+                    if (d.getFullYear() < 2090) {
+                        if (d < today) {
+                            dateStyle = 'background:#F8D7DA;color:#842029;font-weight:bold;';
+                        } else if (d <= twoWeeks) {
+                            dateStyle = 'background:#FFF3CD;color:#664D03;font-weight:bold;';
+                        }
+                    }
+                }
+
+                bodyRows += `<tr style="height:26pt;background:${bg};font-size:12pt;">
+                    <td style="font-weight:bold;">${esc(fullName)}</td>
+                    <td style="mso-number-format:'\\@@';">${esc(m.idNumber)}</td>
+                    <td style="mso-number-format:'\\@@';">${esc(m.phoneNumber)}</td>
+                    <td style="mso-number-format:'\\@@';font-weight:bold;">${esc(m.cars)}</td>
+                    <td style="color:#0B5ED7;font-weight:bold;">${esc(m.departmentName)}</td>
+                    <td style="${dateStyle}">${esc(rawDate || 'ללא הגבלה')}</td>
+                </tr>`;
+            });
+
+            const html = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns="http://w3.org" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<!--[if gte mso 9]>
+<xml>
+  <x:ExcelWorkbook>
+    <x:ExcelWorksheets>
+      <x:ExcelWorksheet>
+        <x:Name>מנויים פעילים</x:Name>
+        <x:WorksheetOptions>
+          <x:DisplayRightToLeft/>
+          <x:FreezePanes/>
+          <x:FrozenNoSplit/>
+          <x:SplitHorizontal>1</x:SplitHorizontal>
+          <x:TopRowBottomPane>1</x:TopRowBottomPane>
+          <x:ActivePane>2</x:ActivePane>
+        </x:WorksheetOptions>
+      </x:ExcelWorksheet>
+    </x:ExcelWorksheets>
+  </x:ExcelWorkbook>
+</xml>
+<![endif]-->
+<style>
+  table { border-collapse: collapse; font-family: 'Segoe UI', Arial, sans-serif; direction: rtl; }
+  th, td { border: 1px solid #CBD5E1; padding: 8px 14px; text-align: center; vertical-align: middle; }
+  th { background: #0B5ED7; color: #FFFFFF; font-size: 13pt; font-weight: bold; height: 32pt; }
+</style>
+</head>
+<body>
+  <table>
+    <thead>
+      <tr>
+        <th x:autofilter="all">שם מלא</th>
+        <th x:autofilter="all">תעודת זהות</th>
+        <th x:autofilter="all">טלפון</th>
+        <th x:autofilter="all">מספרי רכב</th>
+        <th x:autofilter="all">מחלקה</th>
+        <th x:autofilter="all">תוקף מנוי</th>
+      </tr>
+    </thead>
+    <tbody>${bodyRows}</tbody>
+  </table>
+</body>
+</html>`;
+
+            const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'מנויים_' + new Date().toISOString().slice(0, 10) + '.xls';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } catch {
+            alert('שגיאת תקשורת מול השרת בעת הייצוא');
+        }
+    }
+
+
+
+
+
 
     async function loadDepartments() {
         if (cachedDepartments.length > 0) return cachedDepartments;
         try {
             const res = await fetch('/departments');
-            if (res.ok) {
-                cachedDepartments = await res.json();
-            }
+            if (res.ok) cachedDepartments = await res.json();
         } catch { }
         return cachedDepartments;
     }
@@ -511,9 +681,7 @@
             document.getElementById('searchResults').innerHTML = '';
             document.getElementById('searchStatus').className = 'status';
             document.getElementById('searchTerm').focus();
-        }
-
-        if (id === 'newMember') {
+        } else if (id === 'newMember') {
             document.getElementById('newMemberStatus').className = 'status';
             document.getElementById('EndDate').value = '2099-12-31';
             const deptSelect = document.getElementById('NewDept');
@@ -537,18 +705,16 @@
     function toIsoDate(ddmmyyyy) {
         if (!ddmmyyyy) return '';
         const parts = ddmmyyyy.split('/');
-        if (parts.length !== 3) return '';
-        return parts[2] + '-' + parts[1] + '-' + parts[0];
+        return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : '';
     }
 
     async function saveMember() {
         const status = document.getElementById('newMemberStatus');
         const carNumber = document.getElementById('LP').value.trim();
-
         if (carNumber.length < 1) {
             status.className = 'status err';
             status.style.background = '';
-            status.textContent = '❌ חובה להזין מספר רכב (ספרה אחת לפחות)';
+            status.textContent = 'חובה להזין מספר רכב (ספרה אחת לפחות)';
             document.getElementById('LP').focus();
             return;
         }
@@ -556,7 +722,7 @@
         status.className = 'status ok';
         status.style.background = 'linear-gradient(135deg,#0d6efd,#6610f2)';
         status.style.color = 'white';
-        status.textContent = '⏳ שומר נתונים...';
+        status.textContent = 'שומר נתונים...';
 
         const body = {
             fullName: document.getElementById('Name').value.trim(),
@@ -575,33 +741,22 @@
             });
 
             if (response.ok) {
-                const msg = await response.text();
                 status.className = 'status ok';
                 status.style.background = 'linear-gradient(135deg,#198754,#20c997)';
                 status.style.color = 'white';
-                status.textContent = '✅ ' + msg;
-
-                document.getElementById('Name').value = '';
-                document.getElementById('iden').value = '';
-                document.getElementById('Phone').value = '';
-                document.getElementById('LP').value = '';
+                status.textContent = await response.text();
+                ['Name', 'iden', 'Phone', 'LP'].forEach(id => document.getElementById(id).value = '');
                 document.getElementById('EndDate').value = '2099-12-31';
-
-                setTimeout(() => {
-                    goHome();
-                    status.className = 'status';
-                    status.textContent = '';
-                }, 1500);
+                setTimeout(() => { goHome(); status.className = 'status'; status.textContent = ''; }, 1500);
             } else {
-                const errText = await response.text();
                 status.className = 'status err';
                 status.style.background = '';
-                status.textContent = '❌ שגיאה בשמירת המנוי: ' + errText;
+                status.textContent = 'שגיאה בשמירת המנוי: ' + await response.text();
             }
         } catch {
             status.className = 'status err';
             status.style.background = '';
-            status.textContent = '❌ שגיאת תקשורת מול השרת';
+            status.textContent = 'שגיאת תקשורת מול השרת';
         }
     }
 
@@ -615,83 +770,51 @@
         td.appendChild(inp);
         return td;
     }
- 
 
-
-
-
-
-
-     function makeDeptSelect(id, currentDeptId, currentDeptName, allDepts) {
+    function makeDeptSelect(id, currentDeptId, currentDeptName, allDepts) {
         const td = document.createElement('td');
         const sel = document.createElement('select');
         sel.id = id;
         sel.className = 'cell-select';
-
         const list = (allDepts && allDepts.length > 0) ? [...allDepts] : [];
-
         if (currentDeptName && !list.some(d => d.name === currentDeptName || String(d.departmentId) === String(currentDeptId))) {
             list.push({ departmentId: currentDeptId || currentDeptName, name: currentDeptName });
         }
-
         list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
-
         list.forEach(dept => {
             const opt = document.createElement('option');
             opt.value = dept.departmentId;
             opt.textContent = dept.name;
-            if (String(dept.departmentId) === String(currentDeptId) || dept.name === currentDeptName) {
-                opt.selected = true;
-            }
+            if (String(dept.departmentId) === String(currentDeptId) || dept.name === currentDeptName) opt.selected = true;
             sel.appendChild(opt);
         });
-
         td.appendChild(sel);
         return td;
     }
 
     let searchTimer;
-
     function searchMembers() {
         clearTimeout(searchTimer);
-
         searchTimer = setTimeout(async () => {
             const term = document.getElementById('searchTerm').value.trim();
             const resultsDiv = document.getElementById('searchResults');
             const statusDiv = document.getElementById('searchStatus');
             resultsDiv.innerHTML = '';
-
-            if (term.length < 1) {
-                statusDiv.className = 'status';
-                return;
-            }
+            if (term.length < 1) { statusDiv.className = 'status'; return; }
 
             try {
                 const allDepts = await loadDepartments();
-                const params = new URLSearchParams({ term: term });
-                const response = await fetch('/search-member?' + params.toString());
-
-                if (!response.ok) {
-                    resultsDiv.textContent = 'שגיאת שרת בחיפוש (' + response.status + ')';
-                    return;
-                }
-
+                const response = await fetch('/search-member?' + new URLSearchParams({ term }));
+                if (!response.ok) { resultsDiv.textContent = 'שגיאת שרת בחיפוש (' + response.status + ')'; return; }
                 const data = await response.json();
-
-                if (data.length === 0) {
-                    resultsDiv.textContent = 'לא נמצאו תוצאות';
-                    return;
-                }
+                if (data.length === 0) { resultsDiv.textContent = 'לא נמצאו תוצאות'; return; }
 
                 const wrapper = document.createElement('div');
                 wrapper.className = 'table-wrapper';
-
                 const table = document.createElement('table');
                 const thead = document.createElement('thead');
                 const headRow = document.createElement('tr');
-
-                const headers = ['שם מלא', 'ת"ז', 'טלפון', 'מספרי רכב', 'מחלקה', 'תוקף', 'פעולות'];
-                headers.forEach(text => {
+                ['שם מלא', 'ת"ז', 'טלפון', 'מספרי רכב', 'מחלקה', 'תוקף', 'פעולות'].forEach(text => {
                     const th = document.createElement('th');
                     th.textContent = text;
                     headRow.appendChild(th);
@@ -700,19 +823,22 @@
                 table.appendChild(thead);
 
                 const tbody = document.createElement('tbody');
-
                 data.forEach((member, idx) => {
                     const tr = document.createElement('tr');
                     tr.id = 'row-' + idx;
                     const fullName = ((member.name || '') + ' ' + (member.lastName || '')).trim();
-                    const isoDate = toIsoDate(member.membershipEndDate);
-
                     tr.appendChild(makeCellInput('name-' + idx, 'text', fullName, 'col-primary'));
                     tr.appendChild(makeCellInput('tz-' + idx, 'text', member.idNumber, 'col-secondary'));
                     tr.appendChild(makeCellInput('phone-' + idx, 'text', member.phoneNumber, 'col-secondary'));
                     tr.appendChild(makeCellInput('cars-' + idx, 'text', member.cars, 'col-primary'));
                     tr.appendChild(makeDeptSelect('dept-' + idx, member.departmentId, member.departmentName, allDepts));
-                    tr.appendChild(makeCellInput('date-' + idx, 'date', isoDate, 'col-secondary'));
+                    tr.appendChild(makeCellInput('date-' + idx, 'date', toIsoDate(member.membershipEndDate), 'col-secondary'));
+
+
+
+
+
+
 
                     const actionsTd = document.createElement('td');
                     const actionsBox = document.createElement('div');
@@ -720,39 +846,29 @@
 
                     const btnUpdate = document.createElement('button');
                     btnUpdate.className = 'btn-update';
-                    btnUpdate.textContent = '💾 עדכן';
+                    btnUpdate.textContent = '\u{1F4BE} עדכן';
                     btnUpdate.onclick = () => updateMember(idx, member.registeredMemberId);
 
                     const btnDelete = document.createElement('button');
                     btnDelete.className = 'btn-delete';
-                    btnDelete.textContent = '🗑 מחק';
+                    btnDelete.textContent = '\u{1F5D1} מחק';
                     btnDelete.onclick = () => deleteMember(idx, member.registeredMemberId);
 
-                    actionsBox.appendChild(btnUpdate);
-                    actionsBox.appendChild(btnDelete);
-
-
-                                        const btnHistory = document.createElement('button');
+                    const btnHistory = document.createElement('button');
                     btnHistory.className = 'btn-history';
                     btnHistory.title = 'היסטוריית מעברים במחסום';
-                    btnHistory.textContent = '🕒';
+                    btnHistory.textContent = '\u{1F552}';
                     btnHistory.onclick = () => showMemberHistory(idx, member.registeredMemberId);
 
-                    actionsBox.appendChild(btnHistory);
-
-
-
-
+                    actionsBox.append(btnUpdate, btnDelete, btnHistory);
                     actionsTd.appendChild(actionsBox);
                     tr.appendChild(actionsTd);
-
                     tbody.appendChild(tr);
                 });
 
                 table.appendChild(tbody);
                 wrapper.appendChild(table);
                 resultsDiv.appendChild(wrapper);
-
             } catch {
                 resultsDiv.textContent = 'שגיאת חיפוש';
             }
@@ -780,16 +896,8 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-
-            if (response.ok) {
-                const msg = await response.text();
-                status.className = 'status ok';
-                status.textContent = msg;
-            } else {
-                const errText = await response.text();
-                status.className = 'status err';
-                status.textContent = 'שגיאה בעדכון: ' + errText;
-            }
+            status.className = response.ok ? 'status ok' : 'status err';
+            status.textContent = response.ok ? await response.text() : 'שגיאה בעדכון: ' + await response.text();
         } catch {
             status.className = 'status err';
             status.textContent = 'שגיאת תקשורת מול השרת';
@@ -812,8 +920,7 @@
             });
 
             if (response.ok) {
-                const row = document.getElementById('row-' + idx);
-                if (row) row.remove();
+                document.getElementById('row-' + idx)?.remove();
                 status.className = 'status ok';
                 status.textContent = 'המנוי נמחק בהצלחה';
             } else {
@@ -826,7 +933,7 @@
         }
     }
 
-        function closeHistoryModal() {
+    function closeHistoryModal() {
         document.getElementById('historyModal').style.display = 'none';
     }
 
@@ -834,23 +941,17 @@
         const modal = document.getElementById('historyModal');
         const title = document.getElementById('historyModalTitle');
         const body = document.getElementById('historyModalBody');
-        const memberName = document.getElementById('name-' + idx).value || 'מנוי';
-
-        title.textContent = 'מעברים במחסום - ' + memberName;
+        title.textContent = 'מעברים במחסום - ' + (document.getElementById('name-' + idx).value || 'מנוי');
         body.textContent = 'טוען נתונים...';
         modal.style.display = 'flex';
 
         try {
-            const params = new URLSearchParams({ registeredMemberId: String(memberId) });
-            const res = await fetch('/member-movements?' + params.toString());
-
+            const res = await fetch('/member-movements?' + new URLSearchParams({ registeredMemberId: String(memberId) }));
             if (!res.ok) {
                 body.textContent = 'שגיאה בטעינת היסטוריית המעברים';
                 return;
             }
-
             const rows = await res.json();
-
             if (rows.length === 0) {
                 body.textContent = 'לא נמצאו מעברים במחסום עבור מנוי זה';
                 return;
@@ -858,42 +959,32 @@
 
             const wrapper = document.createElement('div');
             wrapper.className = 'table-wrapper';
-
             const table = document.createElement('table');
             const thead = document.createElement('thead');
             const headRow = document.createElement('tr');
-
             ['תאריך ושעה', 'מחסום', 'מספר רכב'].forEach(colText => {
                 const th = document.createElement('th');
                 th.textContent = colText;
                 headRow.appendChild(th);
             });
-
             thead.appendChild(headRow);
             table.appendChild(thead);
 
             const tbody = document.createElement('tbody');
             rows.forEach(item => {
                 const tr = document.createElement('tr');
-
                 const tdTime = document.createElement('td');
                 tdTime.textContent = item.movementTime || '';
-
                 const tdGate = document.createElement('td');
                 tdGate.style.fontWeight = '600';
                 tdGate.style.color = '#0b5ed7';
                 tdGate.textContent = item.gateName || '';
-
                 const tdCar = document.createElement('td');
                 tdCar.style.fontWeight = '700';
                 tdCar.textContent = item.carNumber || '';
-
-                tr.appendChild(tdTime);
-                tr.appendChild(tdGate);
-                tr.appendChild(tdCar);
+                tr.append(tdTime, tdGate, tdCar);
                 tbody.appendChild(tr);
             });
-
             table.appendChild(tbody);
             wrapper.appendChild(table);
             body.innerHTML = '';
@@ -902,7 +993,4 @@
             body.textContent = 'שגיאת תקשורת מול השרת';
         }
     }
-
-
-
 </script>

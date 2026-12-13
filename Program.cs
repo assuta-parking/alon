@@ -585,6 +585,90 @@ app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration
     }
 });
 
+
+
+app.MapGet("/export-members", async (IConfiguration configuration, ILoggerFactory loggerFactory) =>
+{
+    var logger = loggerFactory.CreateLogger("ExportMembers");
+    string cs = configuration.GetConnectionString("LprConnection") ?? "";
+
+    const string sql = @"
+SELECT
+    v.Name,
+    v.LastName,
+    v.IdNumber,
+    CASE
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+             AND v.PhoneNumber2 IS NOT NULL AND v.PhoneNumber2 <> ''
+        THEN v.PhoneNumber1 + ', ' + v.PhoneNumber2
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+        THEN v.PhoneNumber1
+        ELSE v.PhoneNumber2
+    END AS PhoneNumber,
+    STRING_AGG(CAST(rc.CarNumber AS varchar(20)), ', ') AS Cars,
+    d.Name AS DepartmentName,
+    CONVERT(
+        varchar(10),
+        COALESCE(MIN(saa.EndTime), MIN(rc.EndDate)),
+        103
+    ) AS MembershipEndDate
+FROM RegisteredMembers rm
+JOIN Departments d ON d.DepartmentId = rm.DepartmentId
+JOIN AuthorizedVisitors av ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
+JOIN Visitors v ON v.VisitorId = av.VisitorId
+LEFT JOIN SingleAccessAuthorizations saa ON saa.SingleAccessAuthorizationId = av.SingleAccessAuthorizationId
+LEFT JOIN RegisteredCars rc ON rc.VisitorId = av.VisitorId AND rc.IsDeleted = 0 AND rc.Active = 1
+WHERE rm.IsDeleted = 0
+GROUP BY
+    rm.RegisteredMemberId,
+    v.Name,
+    v.LastName,
+    v.IdNumber,
+    CASE
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+             AND v.PhoneNumber2 IS NOT NULL AND v.PhoneNumber2 <> ''
+        THEN v.PhoneNumber1 + ', ' + v.PhoneNumber2
+        WHEN v.PhoneNumber1 IS NOT NULL AND v.PhoneNumber1 <> ''
+        THEN v.PhoneNumber1
+        ELSE v.PhoneNumber2
+    END,
+    d.Name
+HAVING COUNT(rc.CarId) > 0
+ORDER BY d.Name COLLATE Hebrew_CI_AS ASC, v.Name COLLATE Hebrew_CI_AS ASC";
+
+    List<object> results = new();
+
+    try
+    {
+        using SqlConnection connection = new(cs);
+        await connection.OpenAsync();
+
+        using SqlCommand command = new(sql, connection);
+        using SqlDataReader reader = await command.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+        {
+            results.Add(new
+            {
+                name = reader.IsDBNull(0) ? "" : reader.GetString(0),
+                lastName = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                idNumber = reader.IsDBNull(2) ? "" : reader.GetValue(2).ToString(),
+                phoneNumber = reader.IsDBNull(3) ? "" : reader.GetString(3),
+                cars = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                departmentName = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                membershipEndDate = reader.IsDBNull(6) ? "" : reader.GetString(6)
+            });
+        }
+
+        return Results.Json(results);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Failed to export members");
+        return Results.Problem("שגיאה בייצוא הנתונים: " + ex.Message);
+    }
+});
+
 app.Run();
 
 record MemberRequest(string FullName, string TZ, string CarNumber, string? PhoneNumber = null, string? DepartmentId = null, string? EndDate = null);
@@ -597,3 +681,11 @@ record UpdateLprMemberRequest(
     string DepartmentId,
     string MembershipEndDate);
 record DeleteLprMemberRequest(string RegisteredMemberId);
+
+
+
+// זה נוסף מהעתקה שלא מחלונית העתקה הרגילה בצאט
+
+
+
+
