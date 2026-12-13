@@ -520,6 +520,18 @@ app.MapPost("/delete-member", async (
     }
 });
 
+
+
+
+
+
+
+
+
+
+
+
+
 app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
     var logger = loggerFactory.CreateLogger("MemberMovements");
