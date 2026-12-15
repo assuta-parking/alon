@@ -19,6 +19,11 @@ app.UseAuthorization();
 app.MapStaticAssets();
 app.MapRazorPages().WithStaticAssets();
 
+
+
+
+
+
 app.MapPost("/save-member", async (HttpRequest request, IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
     var logger = loggerFactory.CreateLogger("SaveMember");
@@ -51,7 +56,9 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
     DateTime endDate = new DateTime(2099, 12, 31, 23, 59, 59);
     if (!string.IsNullOrWhiteSpace(member.EndDate) && DateTime.TryParse(member.EndDate, out DateTime parsedEnd))
     {
-        endDate = parsedEnd.Date.AddDays(1).AddSeconds(-1);
+        endDate = parsedEnd.Year >= 9999
+            ? new DateTime(9999, 12, 31, 23, 59, 59)
+            : parsedEnd.Date.AddDays(1).AddSeconds(-1);
     }
 
     using SqlConnection connection = new(cs);
@@ -60,6 +67,7 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
 
     try
     {
+        Guid singleAccessAuthId = Guid.NewGuid();
         Guid visitorId = Guid.NewGuid();
         Guid authorizedVisitorId = Guid.NewGuid();
         Guid registeredMemberId = Guid.NewGuid();
@@ -94,12 +102,48 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
             visitorTypeId = (Guid)typeRes;
         }
 
+        Guid? singleAccessRestrictionId = null;
+        using (var restCmd = new SqlCommand(@"
+            SELECT TOP 1 SingleAccessRestrictionId
+            FROM SingleAccessAuthorizations
+            WHERE SingleAccessRestrictionId IS NOT NULL", connection, tran))
+        {
+            var restRes = await restCmd.ExecuteScalarAsync();
+            if (restRes != null && restRes != DBNull.Value)
+                singleAccessRestrictionId = (Guid)restRes;
+        }
+
+        using (var saaCmd = new SqlCommand(@"
+            INSERT INTO SingleAccessAuthorizations
+            (
+                SingleAccessAuthorizationId, StartTime, EndTime,
+                IsTimeLimited, IsAuthorized, SingleAccessRestrictionId,
+                IsRestricted, IsLimitValidityAlways, IsParentInheritance, StayHours
+            )
+            VALUES
+            (
+                @SaaId, GETDATE(), @EndDate,
+                1, 1, @RestrictionId,
+                1, 0, 0, 0
+            )", connection, tran))
+        {
+            saaCmd.Parameters.AddWithValue("@SaaId", singleAccessAuthId);
+            saaCmd.Parameters.AddWithValue("@EndDate", endDate);
+            saaCmd.Parameters.AddWithValue("@RestrictionId", (object?)singleAccessRestrictionId ?? DBNull.Value);
+            await saaCmd.ExecuteNonQueryAsync();
+        }
+
+
+
+        Guid siteId = Guid.Parse("7BE2063D-D1B2-4FA9-B29A-3A391B43B946");
+
         using (var visCmd = new SqlCommand(@"
-            INSERT INTO Visitors (VisitorId, VisitorTypeId, Name, LastName, IdNumber, PhoneNumber1, IsAnonymousVisitor, IsSiteVisitor, Active)
-            VALUES (@VisitorId, @VisitorTypeId, @Name, @LastName, @IdNumber, @Phone1, 0, 0, 1)", connection, tran))
+            INSERT INTO Visitors (VisitorId, VisitorTypeId, SiteId, Name, LastName, IdNumber, PhoneNumber1, IsAnonymousVisitor, IsSiteVisitor, Active)
+            VALUES (@VisitorId, @VisitorTypeId, @SiteId, @Name, @LastName, @IdNumber, @Phone1, 0, 1, 1)", connection, tran))
         {
             visCmd.Parameters.AddWithValue("@VisitorId", visitorId);
             visCmd.Parameters.AddWithValue("@VisitorTypeId", visitorTypeId);
+            visCmd.Parameters.AddWithValue("@SiteId", siteId);
             visCmd.Parameters.AddWithValue("@Name", firstName);
             visCmd.Parameters.AddWithValue("@LastName", lastName);
             visCmd.Parameters.AddWithValue("@IdNumber", (member.TZ ?? "").Trim());
@@ -107,12 +151,14 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
             await visCmd.ExecuteNonQueryAsync();
         }
 
+
         using (var avCmd = new SqlCommand(@"
-            INSERT INTO AuthorizedVisitors (AuthorizedVisitorId, VisitorId, ElapsedEntrancesOffset)
-            VALUES (@AuthorizedVisitorId, @VisitorId, 0)", connection, tran))
+            INSERT INTO AuthorizedVisitors (AuthorizedVisitorId, VisitorId, SingleAccessAuthorizationId, ElapsedEntrancesOffset)
+            VALUES (@AuthorizedVisitorId, @VisitorId, @SaaId, 0)", connection, tran))
         {
             avCmd.Parameters.AddWithValue("@AuthorizedVisitorId", authorizedVisitorId);
             avCmd.Parameters.AddWithValue("@VisitorId", visitorId);
+            avCmd.Parameters.AddWithValue("@SaaId", singleAccessAuthId);
             await avCmd.ExecuteNonQueryAsync();
         }
 
@@ -132,19 +178,20 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
             (
                 CarId, VisitorId, CarNumber, CarTypeId,
                 CreationTime, IsPresent, Active, IsRestrict,
-                StartDate, EndDate, IsDeleted
+                StartDate, EndDate, SingleAccessAuthorizationID, IsDeleted
             )
             VALUES
             (
                 NEWID(), @VisitorId, @CarNumber, @CarTypeId,
                 GETDATE(), 0, 1, 0,
-                GETDATE(), @EndDate, 0
+                GETDATE(), @EndDate, @SaaId, 0
             )", connection, tran))
         {
             carCmd.Parameters.AddWithValue("@VisitorId", visitorId);
             carCmd.Parameters.AddWithValue("@CarNumber", member.CarNumber.Trim());
             carCmd.Parameters.AddWithValue("@CarTypeId", carTypeId);
             carCmd.Parameters.AddWithValue("@EndDate", endDate);
+            carCmd.Parameters.AddWithValue("@SaaId", singleAccessAuthId);
             await carCmd.ExecuteNonQueryAsync();
         }
 
@@ -158,6 +205,15 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
         return Results.Problem("שגיאה בשמירת המנוי: " + ex.Message);
     }
 });
+
+
+
+
+
+
+
+
+
 
 app.MapGet("/search-member",
     async (string term, IConfiguration configuration, ILoggerFactory loggerFactory) =>
@@ -205,15 +261,16 @@ LEFT JOIN RegisteredCars rc
     ON rc.VisitorId = av.VisitorId
     AND rc.IsDeleted = 0
     AND rc.Active = 1
-
 WHERE
     rm.IsDeleted = 0
     AND (
         v.Name LIKE @term
         OR v.LastName LIKE @term
+        OR (ISNULL(v.Name, '') + ' ' + ISNULL(v.LastName, '')) LIKE @term
         OR v.IdNumber LIKE @term
         OR CAST(rc.CarNumber AS varchar(20)) LIKE @term
     )
+
 
 GROUP BY
     rm.RegisteredMemberId,
@@ -275,6 +332,10 @@ ORDER BY
 
 
 
+
+
+
+
 app.MapGet("/departments", async (IConfiguration configuration) =>
 {
     string cs = configuration.GetConnectionString("LprConnection") ?? "";
@@ -284,10 +345,14 @@ app.MapGet("/departments", async (IConfiguration configuration) =>
     await connection.OpenAsync();
 
     using SqlCommand command = new(@"
-        SELECT DepartmentId, Name
-        FROM Departments
-        WHERE Name IS NOT NULL AND LTRIM(RTRIM(Name)) <> ''
-        ORDER BY Name COLLATE Hebrew_CI_AS ASC", connection);
+        SELECT d.DepartmentId,
+               LTRIM(RTRIM(d.Name)) + N' (' + LTRIM(RTRIM(o.OrganizationVisualName)) + N')' AS FullDeptName
+        FROM Departments d
+        JOIN Organizations o ON o.OrganizationId = d.OrganizationId
+        WHERE d.Name IS NOT NULL
+          AND LTRIM(RTRIM(d.Name)) <> ''
+        ORDER BY o.OrganizationVisualName COLLATE Hebrew_CI_AS ASC,
+                 d.Name COLLATE Hebrew_CI_AS ASC", connection);
 
     using SqlDataReader reader = await command.ExecuteReaderAsync();
 
@@ -296,12 +361,20 @@ app.MapGet("/departments", async (IConfiguration configuration) =>
         list.Add(new
         {
             departmentId = reader.GetValue(0).ToString(),
-            name = reader.GetString(1).Trim()
+            name = reader.GetString(1)
         });
     }
 
     return Results.Json(list);
 });
+
+
+
+
+
+
+
+
 
 
 
@@ -386,10 +459,12 @@ app.MapPost("/update-member", async (
             await updateVisCmd.ExecuteNonQueryAsync();
         }
 
-        DateTime? endDate = null;
+               DateTime? endDate = null;
         if (DateTime.TryParse(request.MembershipEndDate, out DateTime parsedDate))
         {
-            endDate = parsedDate.Date.AddDays(1).AddSeconds(-1);
+            endDate = parsedDate.Year >= 9999
+                ? new DateTime(9999, 12, 31, 23, 59, 59)
+                : parsedDate.Date.AddDays(1).AddSeconds(-1);
         }
 
         // סנכרון התאריך בהרשאת הגישה האישית (SingleAccessAuthorizations)
@@ -519,14 +594,6 @@ app.MapPost("/delete-member", async (
         return Results.Problem("שגיאה במחיקת המנוי: " + ex.Message);
     }
 });
-
-
-
-
-
-
-
-
 
 
 
