@@ -261,6 +261,7 @@ LEFT JOIN RegisteredCars rc
     ON rc.VisitorId = av.VisitorId
     AND rc.IsDeleted = 0
     AND rc.Active = 1
+
 WHERE
     rm.IsDeleted = 0
     AND (
@@ -268,7 +269,14 @@ WHERE
         OR v.LastName LIKE @term
         OR (ISNULL(v.Name, '') + ' ' + ISNULL(v.LastName, '')) LIKE @term
         OR v.IdNumber LIKE @term
-        OR CAST(rc.CarNumber AS varchar(20)) LIKE @term
+        OR EXISTS (
+            SELECT 1
+            FROM RegisteredCars rcSearch
+            WHERE rcSearch.VisitorId = av.VisitorId
+              AND rcSearch.IsDeleted = 0
+              AND rcSearch.Active = 1
+              AND CAST(rcSearch.CarNumber AS varchar(20)) LIKE @term
+        )
     )
 
 
