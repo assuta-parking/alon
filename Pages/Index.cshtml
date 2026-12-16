@@ -34,12 +34,14 @@
         transform: translateY(-50%);
     }
 
+
+
     .menu-dots-btn {
         width: 38px;
         height: 38px;
         border-radius: 50%;
         border: none;
-        background: rgba(255, 255, 255, 0.15);
+        background: transparent;
         color: white;
         font-size: 22px;
         line-height: 1;
@@ -51,8 +53,11 @@
     }
 
         .menu-dots-btn:hover {
-            background: rgba(255, 255, 255, 0.28);
+            background: rgba(255, 255, 255, 0.2);
         }
+
+
+
 
     .menu-dropdown {
         display: none;
@@ -151,6 +156,7 @@
             font-size: 22px;
         }
 
+
     .search-bar {
         display: flex;
         gap: 10px;
@@ -160,7 +166,7 @@
 
         .search-bar input {
             flex: 1;
-            margin-bottom: 0;
+            margin-bottom: 0 !important;
             border-radius: 50px;
             padding: 11px 22px;
             border: 1.5px solid #cbd5e1;
@@ -176,6 +182,9 @@
                 box-shadow: 0 0 0 3px rgba(11, 94, 215, 0.12);
                 outline: none;
             }
+
+
+
 
     input.form-input,
     select.form-input {
@@ -464,9 +473,14 @@
     פורטל ניהול מנויים
     <div class="menu-container" onclick="event.stopPropagation()">
         <button class="menu-dots-btn" title="אפשרויות נוספות" onclick="toggleHeaderMenu(event)">&#8942;</button>
-        <div class="menu-dropdown" id="headerMenuDropdown">
-            <button class="menu-item" onclick="exportAllMembersToCsv()">&#128202; ייצוא לאקסל</button>
+
+        <div class="menu-dropdown" id="headerMenuDropdown" style="min-width: 215px;">
+            <button class="menu-item" onclick="exportMembersToExcelCsv()">&#128202; ייצוא לאקסל </button>
+            <button class="menu-item" onclick="exportAllMembersToCsv()">&#127760; ייצוא לדוח מעוצב (HTML)</button>
         </div>
+
+
+
     </div>
 </div>
 
@@ -518,10 +532,15 @@
 
 <div class="modal-overlay" id="historyModal" onclick="if(event.target === this) closeHistoryModal()">
     <div class="modal-box">
-        <div class="modal-header">
+        
+
+                <div class="modal-header">
             <h3 id="historyModalTitle">היסטוריית מעברים במחסום</h3>
-            <button class="modal-close" onclick="closeHistoryModal()">?</button>
+            <button class="modal-close" onclick="closeHistoryModal()">&#10005;</button>
         </div>
+
+
+
         <div class="modal-body" id="historyModalBody"></div>
     </div>
 </div>
@@ -549,12 +568,57 @@
     });
 
 
-// סימון 1 (עיצוב מסמך ההדפסה)
+
+
+
+// סימון 1.1 (עיצוב מסמך ההדפסה)
 
 
 
 
 
+    async function exportMembersToExcelCsv() {
+        document.getElementById('headerMenuDropdown').style.display = 'none';
+        try {
+            const res = await fetch('/export-members');
+            if (!res.ok) return alert('שגיאה בייצוא הנתונים לאקסל');
+            const rows = await res.json();
+            if (!rows || rows.length === 0) return alert('לא נמצאו מנויים פעילים לייצוא');
+
+            const csvLines = [];
+            csvLines.push(['שם מלא', 'תעודת זהות', 'טלפון', 'מספרי רכב', 'תוקף מנוי', 'מחלקה'].join(','));
+
+            rows.forEach(m => {
+                const fullName = ((m.name || '') + ' ' + (m.lastName || '')).trim();
+                const cols = [
+                    fullName,
+                    m.idNumber || '',
+                    m.phoneNumber || '',
+                    m.cars || '',
+                    m.membershipEndDate || '',
+                    m.departmentName || ''
+                ].map(val => '"' + String(val).replace(/"/g, '""') + '"');
+
+                csvLines.push(cols.join(','));
+            });
+
+            const csvContent = '\uFEFF' + csvLines.join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'מנויים_' + new Date().toISOString().slice(0, 10) + '.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } catch {
+            alert('שגיאת תקשורת מול השרת בעת הייצוא');
+        }
+    }
+
+
+
+
+// סימון 1.2 (עיצוב מסמך ההדפסה)    
 
 
 
