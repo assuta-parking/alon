@@ -212,9 +212,6 @@ app.MapPost("/save-member", async (HttpRequest request, IConfiguration configura
 
 
 
-
-
-
 app.MapGet("/search-member",
     async (string term, IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
@@ -222,7 +219,7 @@ app.MapGet("/search-member",
     string cs = configuration.GetConnectionString("LprConnection") ?? "";
 
     const string sql = @"
-SELECT
+SELECT TOP 250
     rm.RegisteredMemberId,
     rm.DepartmentId,
     v.Name,
@@ -269,6 +266,7 @@ WHERE
         OR v.LastName LIKE @term
         OR (ISNULL(v.Name, '') + ' ' + ISNULL(v.LastName, '')) LIKE @term
         OR v.IdNumber LIKE @term
+OR LTRIM(RTRIM(d.Name)) = @exactTerm
         OR EXISTS (
             SELECT 1
             FROM RegisteredCars rcSearch
@@ -278,7 +276,6 @@ WHERE
               AND CAST(rcSearch.CarNumber AS varchar(20)) LIKE @term
         )
     )
-
 
 GROUP BY
     rm.RegisteredMemberId,
@@ -310,6 +307,7 @@ ORDER BY
 
         using SqlCommand command = new(sql, connection);
         command.Parameters.AddWithValue("@term", "%" + term + "%");
+        command.Parameters.AddWithValue("@exactTerm", term.Trim());
 
         using SqlDataReader reader = await command.ExecuteReaderAsync();
 
@@ -337,6 +335,13 @@ ORDER BY
         return Results.Problem("אירעה שגיאה בחיפוש");
     }
 });
+
+
+
+
+
+
+
 
 
 

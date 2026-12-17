@@ -431,6 +431,8 @@
         max-height: 82vh;
         display: flex;
         flex-direction: column;
+                position: relative;
+
     }
 
     .modal-header {
@@ -447,12 +449,18 @@
             color: #1e293b;
             font-size: 18px;
         }
-
     .modal-close {
-        background: #f1f5f9;
-        border: none;
-        width: 30px;
-        height: 30px;
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        border: none !important;
+        background: transparent !important;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
         border-radius: 50%;
         font-size: 16px;
         cursor: pointer;
@@ -460,12 +468,83 @@
     }
 
         .modal-close:hover {
-            background: #e2e8f0;
+            background: #e2e8f0 !important;
         }
 
     .modal-body {
         overflow-y: auto;
     }
+
+
+
+
+        /* קיבוע שורת הכותרות למעלה בעת גלילה בטבלה */
+    /* ביטול הגבלת הגובה הפנימית - גלילת דף מלאה עם כותרת טבלה נדבקת למעלה */
+    .table-wrapper {
+        max-height: none !important;
+        overflow: visible !important;
+    }
+
+    .table-wrapper thead th {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 10 !important;
+        background: #e2e8f0 !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+
+
+    /* כפתורי אישור/ביטול מחיקה בתוך השורה */
+    .btn-confirm-del {
+        background: #dc2626;
+        color: white;
+        border: none;
+        padding: 7px 11px;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 13.5px;
+        cursor: pointer;
+    }
+
+    .btn-cancel-del {
+        background: #64748b;
+        color: white;
+        border: none;
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 13.5px;
+        cursor: pointer;
+    }
+
+    /* הודעה צפה (Toast) שתמיד נראית על המסך גם כשגוללים למטה */
+    .floating-toast {
+        position: fixed;
+        bottom: 24px;
+        left: 24px;
+        background: #15803d;
+        color: white;
+        padding: 13px 22px;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 700;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+        z-index: 2000;
+        display: none;
+        align-items: center;
+        gap: 8px;
+        animation: fadeInUp 0.25s ease;
+    }
+
+    .floating-toast.err {
+        background: #dc2626;
+    }
+
+    @@keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
 </style>
 
 
@@ -512,7 +591,7 @@
     <input class="form-input" id="Name" placeholder="שם מלא (אופציונלי)" />
     <input class="form-input" id="iden" placeholder="תעודת זהות (אופציונלי)" />
     <input class="form-input" id="Phone" placeholder="טלפון (אופציונלי)" />
-    <input class="form-input" id="LP" placeholder="לוחית רישוי (חובה - ספרה אחת ומעלה)" />
+    <input class="form-input" id="LP" placeholder="לוחית רישוי" />
     <select class="form-input" id="NewDept"></select>
     <input class="form-input" id="EndDate" type="date" value="2099-12-31" />
     <button class="save" onclick="saveMember()">שמור מנוי</button>
@@ -533,10 +612,13 @@
 <div class="modal-overlay" id="historyModal" onclick="if(event.target === this) closeHistoryModal()">
     <div class="modal-box">
         
-
-                <div class="modal-header">
+        <div class="modal-header">
             <h3 id="historyModalTitle">היסטוריית מעברים במחסום</h3>
-            <button class="modal-close" onclick="closeHistoryModal()">&#10005;</button>
+            <button type="button" class="modal-close" onclick="document.getElementById('historyModal').style.display='none'">
+                <svg style="pointer-events:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+            </button>
         </div>
 
 
@@ -860,7 +942,7 @@
         if (carNumber.length < 1) {
             status.className = 'status err';
             status.style.background = '';
-            status.textContent = 'חובה להזין מספר רכב (ספרה אחת לפחות)';
+            status.textContent = 'נא להזין לוחית רישוי';
             document.getElementById('LP').focus();
             return;
         }
@@ -941,6 +1023,11 @@
     let searchTimer;
     let searchAbortController = null;
 
+
+
+
+
+
     function searchMembers() {
         clearTimeout(searchTimer);
 
@@ -948,7 +1035,7 @@
         const resultsDiv = document.getElementById('searchResults');
         const statusDiv = document.getElementById('searchStatus');
 
-        if (term.length < 2) {
+        if (term.length <2) {
             if (searchAbortController) searchAbortController.abort();
             resultsDiv.innerHTML = '';
             statusDiv.className = 'status';
@@ -996,6 +1083,7 @@
                 table.appendChild(thead);
 
                 const tbody = document.createElement('tbody');
+                const fragment = document.createDocumentFragment();
 
                 data.forEach((member, idx) => {
                     const tr = document.createElement('tr');
@@ -1033,9 +1121,10 @@
                     actionsBox.append(btnUpdate, btnDelete, btnHistory);
                     actionsTd.appendChild(actionsBox);
                     tr.appendChild(actionsTd);
-                    tbody.appendChild(tr);
+                    fragment.appendChild(tr);
                 });
 
+                tbody.appendChild(fragment);
                 table.appendChild(tbody);
                 wrapper.appendChild(table);
                 resultsDiv.appendChild(wrapper);
@@ -1048,17 +1137,36 @@
     }
 
 
-    async function updateMember(idx, memberId) {
-        const status = document.getElementById('searchStatus');
-        status.className = 'status ok';
-        status.textContent = 'מעדכן נתונים...';
 
+
+
+
+
+    let toastTimer;
+    function showFloatingToast(msg, isError = false) {
+        let toast = document.getElementById('floatingToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'floatingToast';
+            toast.className = 'floating-toast';
+            document.body.appendChild(toast);
+        }
+        toast.textContent = msg;
+        toast.className = isError ? 'floating-toast err' : 'floating-toast';
+        toast.style.display = 'flex';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toast.style.display = 'none';
+        }, 3200);
+    }
+
+    async function updateMember(idx, registeredMemberId) {
         const payload = {
-            registeredMemberId: String(memberId),
-            fullName: document.getElementById('name-' + idx).value,
-            idNumber: document.getElementById('tz-' + idx).value,
-            phoneNumber: document.getElementById('phone-' + idx).value,
-            cars: document.getElementById('cars-' + idx).value,
+            registeredMemberId,
+            fullName: document.getElementById('name-' + idx).value.trim(),
+            idNumber: document.getElementById('tz-' + idx).value.trim(),
+            phoneNumber: document.getElementById('phone-' + idx).value.trim(),
+            cars: document.getElementById('cars-' + idx).value.trim(),
             departmentId: document.getElementById('dept-' + idx).value,
             membershipEndDate: document.getElementById('date-' + idx).value
         };
@@ -1069,45 +1177,75 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            status.className = response.ok ? 'status ok' : 'status err';
-            status.textContent = response.ok ? await response.text() : 'שגיאה בעדכון: ' + await response.text();
-        } catch {
-            status.className = 'status err';
-            status.textContent = 'שגיאת תקשורת מול השרת';
-        }
-    }
 
-    async function deleteMember(idx, memberId) {
-        const name = document.getElementById('name-' + idx).value;
-        if (!confirm('האם למחוק את המנוי ' + name + '?')) return;
-
-        const status = document.getElementById('searchStatus');
-        status.className = 'status ok';
-        status.textContent = 'מוחק מנוי...';
-
-        try {
-            const response = await fetch('/delete-member', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ registeredMemberId: String(memberId) })
-            });
-
-            if (response.ok) {
-                document.getElementById('row-' + idx)?.remove();
-                status.className = 'status ok';
-                status.textContent = 'המנוי נמחק בהצלחה';
-            } else {
-                status.className = 'status err';
-                status.textContent = 'שגיאה במחיקת המנוי';
+            if (!response.ok) {
+                const errText = await response.text();
+                showFloatingToast('❌ ' + (errText || 'שגיאה בעדכון המנוי'), true);
+                return;
             }
+
+            const tr = document.getElementById('row-' + idx);
+            if (tr) {
+                tr.style.transition = 'background 0.4s';
+                tr.style.background = '#dcfce7';
+                setTimeout(() => { tr.style.background = ''; }, 1800);
+            }
+            showFloatingToast('✔ המנוי "' + payload.fullName + '" עודכן בהצלחה');
         } catch {
-            status.className = 'status err';
-            status.textContent = 'שגיאת תקשורת מול השרת';
+            showFloatingToast('❌ שגיאת תקשורת מול השרת', true);
         }
     }
 
-    function closeHistoryModal() {
-        document.getElementById('historyModal').style.display = 'none';
+    function deleteMember(idx, registeredMemberId) {
+        const tr = document.getElementById('row-' + idx);
+        if (!tr) return;
+        const actionsBox = tr.querySelector('.actions-cell');
+        if (!actionsBox) return;
+
+        const originalHtml = actionsBox.innerHTML;
+        const memberName = document.getElementById('name-' + idx)?.value.trim() || '';
+
+        actionsBox.innerHTML = '';
+
+        const btnConfirm = document.createElement('button');
+        btnConfirm.className = 'btn-confirm-del';
+        btnConfirm.textContent = '✔ מחק סופית';
+        btnConfirm.onclick = async () => {
+            try {
+                const response = await fetch('/delete-member', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ registeredMemberId })
+                });
+
+                if (!response.ok) {
+                    const errText = await response.text();
+                    showFloatingToast('❌ ' + (errText || 'שגיאה במחיקת המנוי'), true);
+                    actionsBox.innerHTML = originalHtml;
+                    return;
+                }
+
+                tr.remove();
+                showFloatingToast('🗑 המנוי "' + memberName + '" נמחק בהצלחה');
+            } catch {
+                showFloatingToast('❌ שגיאת תקשורת מול השרת', true);
+                actionsBox.innerHTML = originalHtml;
+            }
+        };
+
+        const btnCancel = document.createElement('button');
+        btnCancel.className = 'btn-cancel-del';
+        btnCancel.textContent = '✕ ביטול';
+        btnCancel.onclick = () => {
+            actionsBox.innerHTML = originalHtml;
+            // שחזור אירועי הלחיצה של הכפתורים המקוריים
+            const btns = actionsBox.querySelectorAll('button');
+            if (btns[0]) btns[0].onclick = () => updateMember(idx, registeredMemberId);
+            if (btns[1]) btns[1].onclick = () => deleteMember(idx, registeredMemberId);
+            if (btns[2]) btns[2].onclick = () => showMemberHistory(idx, registeredMemberId);
+        };
+
+        actionsBox.append(btnConfirm, btnCancel);
     }
 
     async function showMemberHistory(idx, memberId) {
