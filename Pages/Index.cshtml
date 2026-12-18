@@ -550,35 +550,48 @@
 
 <div class="header" onclick="goHome()" style="cursor:pointer;">
     פורטל ניהול מנויים
+
+
+
     <div class="menu-container" onclick="event.stopPropagation()">
         <button class="menu-dots-btn" title="אפשרויות נוספות" onclick="toggleHeaderMenu(event)">&#8942;</button>
-
         <div class="menu-dropdown" id="headerMenuDropdown" style="min-width: 215px;">
-            <button class="menu-item" onclick="exportMembersToExcelCsv()">&#128202; ייצוא לאקסל </button>
-            <button class="menu-item" onclick="exportAllMembersToCsv()">&#127760; ייצוא לדוח מעוצב (HTML)</button>
+            <button class="menu-item" onclick="exportMembersToExcel()">&#128202; יצוא לאקסל</button>
+            <button class="menu-item" onclick="exportAllMembersToCsv()">&#127760; ייצוא דוח מעוצב (HTML)</button>
         </div>
-
-
-
     </div>
+
+    <button class="menu-dots-btn" title="קליטה חכמה ממייל"
+            onclick="event.stopPropagation(); showPage('smartMail');"
+            style="position: absolute; left: 52px; top: 50%; transform: translateY(-50%); font-size: 18px;">
+        &#10024;
+    </button>
 </div>
+
+
 
 <div style="padding:15px;text-align:center;color:green;font-weight:600;">
     @Html.Raw(Model.Message)
 </div>
 
 <div class="cards" id="homeCards">
-    <div class="card">
+    <div class="card"style="border: 2px solid #0b5ed7; background: linear-gradient(180deg, #ffffff 0%, #f0f7ff 100%);">
         <h2>&#10133; יצירת מנוי</h2>
         <p>פתיחת מנוי חדש במערכת</p>
         <button onclick="showPage('newMember')">פתח</button>
     </div>
 
-    <div class="card">
+    <div class="card"style="border: 2px solid #0b5ed7; background: linear-gradient(180deg, #ffffff 0%, #f0f7ff 100%);">
         <h2>&#128270; חיפוש מנוי</h2>
         <p>איתור ועדכון מנוי קיים</p>
         <button onclick="showPage('search')">פתח</button>
     </div>
+
+
+
+    </div>
+
+
 </div>
 
 
@@ -608,6 +621,57 @@
     <div id="searchStatus" class="status" style="margin-bottom:15px;"></div>
     <div id="searchResults"></div>
 </div>
+
+
+<div class="page" id="smartMail" style="max-width: 760px; margin: 0 auto; padding: 32px;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px;">
+        <div>
+            <h2 style="margin: 0 0 6px 0; font-size: 22px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                <span>&#10024;</span> קליטה חכמה ממייל
+            </h2>
+            <p style="margin: 0; color: #64748b; font-size: 14px;">
+            </p>
+        </div>
+        <button onclick="goHome()" title="סגור"
+                style="background: transparent; border: none; color: #94a3b8; font-size: 20px; cursor: pointer; padding: 4px 8px; line-height: 1; transition: color 0.2s;"
+                onmouseover="this.style.color='#0f172a'" onmouseout="this.style.color='#94a3b8'">
+            &#10005;
+        </button>
+    </div>
+
+    <div id="dropZoneWrapper" style="position: relative; margin-bottom: 18px;">
+        <textarea id="rawMailInput" rows="11"
+                  placeholder="גרור לכאן את תוכן המייל מ-Outlook או לחץ Ctrl+V להדבקה..."
+                  ondragover="event.preventDefault(); this.style.borderColor='#2563eb'; this.style.background='#eff6ff';"
+                  ondragleave="this.style.borderColor='#cbd5e1'; this.style.background='#f8fafc';"
+                  ondrop="this.style.borderColor='#cbd5e1'; this.style.background='#f8fafc';"
+                  style="width: 100%; box-sizing: border-box; min-height: 250px; padding: 18px; border: 2px dashed #cbd5e1; border-radius: 14px; background: #f8fafc; font-family: inherit; font-size: 15px; line-height: 1.6; color: #1e293b; resize: vertical; outline: none; transition: all 0.2s ease;"
+                  onfocus="this.style.borderStyle='solid'; this.style.borderColor='#2563eb'; this.style.background='#ffffff'; this.style.boxShadow='0 0 0 4px rgba(37,99,235,0.1)';"
+                  onblur="this.style.borderStyle='dashed'; this.style.borderColor='#cbd5e1'; this.style.background='#f8fafc'; this.style.boxShadow='none';"></textarea>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <button onclick="processSmartMail()"
+                style="flex: 1; min-width: 220px; padding: 13px 24px; border: none; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #4f46e5); color: white; font-size: 15px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22); transition: transform 0.15s, box-shadow 0.15s;"
+                onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 6px 16px rgba(37, 99, 235, 0.3)';"
+                onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 12px rgba(37, 99, 235, 0.22)';">
+            &#10024; נתח מייל והעבר לטופס
+        </button>
+
+        <button onclick="document.getElementById('rawMailInput').value=''; document.getElementById('rawMailInput').focus();"
+                style="padding: 13px 18px; border: 1px solid #e2e8f0; border-radius: 10px; background: #ffffff; color: #64748b; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s;"
+                onmouseover="this.style.background='#f1f5f9'; this.style.color='#0f172a';"
+                onmouseout="this.style.background='#ffffff'; this.style.color='#64748b';">
+            נקה
+        </button>
+    </div>
+
+    <div id="smartMailStatus" class="status" style="margin-top: 14px;"></div>
+</div>
+
+
+
+
 
 <div class="modal-overlay" id="historyModal" onclick="if(event.target === this) closeHistoryModal()">
     <div class="modal-box">
@@ -704,6 +768,7 @@
 
 
 
+
     async function exportAllMembersToCsv() {
         document.getElementById('headerMenuDropdown').style.display = 'none';
         try {
@@ -725,13 +790,21 @@
             let soonCount = 0;
             let tableRows = '';
             const deptSet = new Set();
+            const allHistoryData = {};
 
-            rows.forEach((m) => {
+            rows.forEach((m, idx) => {
                 const fullName = ((m.name || '') + ' ' + (m.lastName || '')).trim() || 'ללא שם';
                 const initials = fullName.split(' ').map(w => w[0]).join('').slice(0, 2);
                 const rawDate = m.membershipEndDate || 'ללא הגבלה';
                 const deptName = (m.departmentName || 'ללא מחלקה').trim();
                 deptSet.add(deptName);
+
+                let movements = [];
+                try {
+                    movements = m.movementsJson ? JSON.parse(m.movementsJson) : [];
+                } catch { movements = []; }
+
+                allHistoryData[idx] = { name: fullName, movements };
 
                 let badgeClass = 'badge-ok';
                 let statusTag = 'ok';
@@ -757,13 +830,16 @@
                     .map(c => '<span class="il-plate">' + esc(c.trim()) + '</span>')
                     .join(' ');
 
+                const hasMov = movements.length > 0;
+
                 tableRows += '<tr data-status="' + statusTag + '" data-dept="' + esc(deptName) + '">' +
                     '<td><div class="user-cell"><span class="avatar">' + esc(initials) + '</span><span class="user-name">' + esc(fullName) + '</span></div></td>' +
                     '<td class="mono-muted">' + esc(m.idNumber || '-') + '</td>' +
                     '<td class="mono-muted" dir="ltr">' + esc(m.phoneNumber || '-') + '</td>' +
                     '<td>' + platesHtml + '</td>' +
                     '<td><span class="badge ' + badgeClass + '">' + esc(rawDate) + '</span></td>' +
-                    '<td><span class="dept-pill" title="לחץ לסינון לפי מחלקה זו" onclick="filterByDept(this.textContent)">' + esc(deptName) + '</span></td>' +
+                    '<td class="no-print"><button class="btn-history ' + (hasMov ? 'has-mov' : 'no-mov') + '" title="' + (hasMov ? 'הצג ' + movements.length + ' מעברים אחרונים' : 'אין מעברים מתועדים') + '" onclick="openHistory(' + idx + ')">&#128338;</button></td>' +
+                    '<td><span class="dept-pill" title="' + esc(deptName) + '" onclick="filterByDept(this.textContent)">' + esc(deptName) + '</span></td>' +
                 '</tr>';
             });
 
@@ -773,57 +849,71 @@
                 deptOptionsHtml += '<option value="' + esc(d) + '">' + esc(d) + '</option>';
             });
 
-
-
-
-
-
-
+            const safeJsonForScript = JSON.stringify(allHistoryData).replace(/</g, '\\u003c');
             const todayStr = new Date().toLocaleDateString('he-IL');
+
+
+
+
+
+
+
+
             const docParts = [
                 '<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8">',
                 '<title>דוח מנויים פעילים - ' + todayStr + '</title>',
-                '<link href="https://googleapis.com" rel="stylesheet">',
                 '<style>',
-                '*{box-sizing:border-box;font-family:"Rubik","Segoe UI",sans-serif;}',
+                '*{box-sizing:border-box;font-family:"Segoe UI",Tahoma,sans-serif;}',
                 'body{margin:0;background:#eef2f6;color:#1e293b;padding:12px 18px;}',
                 '.container{width:100%;max-width:100%;margin:0 auto;background:#fff;border-radius:18px;box-shadow:0 8px 28px rgba(15,23,42,.07);overflow:hidden;}',
                 '.top-bar{background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 60%,#0b5ed7 100%);color:#fff;padding:20px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;}',
-                '.top-bar h1{margin:0;font-size:23px;font-weight:700;letter-spacing:-.3px;}',
+                '.top-bar h1{margin:0;font-size:23px;font-weight:700;}',
                 '.stats{display:flex;gap:10px;flex-wrap:wrap;}',
                 '.stat-box{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);padding:8px 16px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;}',
-                '.stat-box:hover{background:rgba(255,255,255,.25);transform:translateY(-1px);}',
+                '.stat-box:hover{background:rgba(255,255,255,.25);}',
                 '.toolbar{padding:14px 24px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}',
                 '.search-box{flex:1;min-width:260px;padding:10px 18px;border:1.5px solid #cbd5e1;border-radius:50px;font-size:14px;outline:none;background:#fff;}',
-                '.search-box:focus{border-color:#0b5ed7;box-shadow:0 0 0 3px rgba(11,94,215,.15);}',
                 '.active-filter-tag{display:none;background:#dbeafe;color:#1e40af;padding:7px 14px;border-radius:50px;font-size:13px;font-weight:600;align-items:center;gap:8px;}',
-                '.active-filter-tag button{background:#1e40af;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;line-height:1;}',
-                '.print-btn{background:#0b5ed7;color:#fff;border:none;padding:10px 22px;border-radius:50px;font-weight:600;cursor:pointer;font-size:14px;box-shadow:0 2px 8px rgba(11,94,215,.25);}',
-                '.print-btn:hover{background:#084298;}',
-                '.table-wrap{max-height:76vh;overflow-y:auto;}',
-                'table{width:100%;border-collapse:collapse;text-align:center;}',
-                'thead th{position:sticky;top:0;background:#f1f5f9;color:#334155;padding:13px 10px;font-size:13px;font-weight:700;z-index:2;border-bottom:2px solid #cbd5e1;}',
-                '.th-dept-select{background:#e2e8f0;color:#0f172a;border:1.5px solid #94a3b8;border-radius:20px;padding:5px 14px;font-size:13px;font-weight:700;cursor:pointer;outline:none;text-align:center;}',
+                '.active-filter-tag button{background:#1e40af;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:11px;}',
+                '.print-btn{background:#0b5ed7;color:#fff;border:none;padding:10px 22px;border-radius:50px;font-weight:600;cursor:pointer;font-size:14px;}',
+                '.table-wrap{max-height:76vh;overflow-y:auto;overflow-x:hidden;}',
+                'table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;}',
+                'thead th{position:sticky;top:0;background:#f1f5f9;color:#334155;padding:13px 6px;font-size:13px;font-weight:700;z-index:2;border-bottom:2px solid #cbd5e1;}',
+                '.th-dept-select{width:100%;max-width:140px;background:#e2e8f0;color:#0f172a;border:1.5px solid #94a3b8;border-radius:20px;padding:5px 10px;font-size:13px;font-weight:700;cursor:pointer;outline:none;text-align:center;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;}',
                 '.th-dept-select:hover,.th-dept-select:focus{border-color:#0b5ed7;background:#dbeafe;color:#1e40af;}',
                 'tbody tr{transition:background .15s;border-bottom:1px solid #f1f5f9;}',
                 'tbody tr:nth-child(even){background:#fafcff;}',
                 'tbody tr:hover{background:#eff6ff;}',
-                'tbody td{padding:10px 10px;font-size:14px;vertical-align:middle;}',
-                '.user-cell{display:inline-flex;align-items:center;gap:10px;justify-content:center;}',
+                'tbody td{padding:10px 6px;font-size:14px;vertical-align:middle;word-wrap:break-word;}',
+                '.user-cell{display:inline-flex;align-items:center;gap:8px;justify-content:center;max-width:100%;}',
                 '.avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#dbeafe,#bfdbfe);color:#1d4ed8;font-weight:700;font-size:12px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}',
-                '.user-name{font-weight:600;color:#0f172a;font-size:14.5px;}',
+                '.user-name{font-weight:600;color:#0f172a;font-size:14px;overflow:hidden;text-overflow:ellipsis;}',
                 '.mono-muted{color:#64748b;font-size:13.5px;letter-spacing:.3px;}',
-                '.il-plate{display:inline-flex;align-items:center;background:#fef08a;border:1.5px solid #ca8a04;border-right:6px solid #1d4ed8;border-radius:5px;padding:2px 9px;font-weight:700;font-size:13.5px;color:#0f172a;letter-spacing:.8px;margin:2px;box-shadow:0 1px 2px rgba(0,0,0,.06);}',
-                '.dept-pill{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:4px 13px;border-radius:20px;font-weight:600;font-size:12.5px;display:inline-block;cursor:pointer;transition:all .15s;}',
+                '.il-plate{display:inline-flex;align-items:center;background:#fef08a;border:1.5px solid #ca8a04;border-right:6px solid #1d4ed8;border-radius:5px;padding:2px 8px;font-weight:700;font-size:13px;color:#0f172a;letter-spacing:.6px;margin:2px;box-shadow:0 1px 2px rgba(0,0,0,.06);}',
+                '.dept-pill{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;padding:4px 10px;border-radius:20px;font-weight:600;font-size:12.5px;display:inline-block;cursor:pointer;transition:all .15s;vertical-align:middle;}',
                 '.dept-pill:hover{background:#dbeafe;border-color:#3b82f6;transform:scale(1.04);}',
                 '.badge{padding:4px 12px;border-radius:20px;font-weight:600;font-size:12.5px;display:inline-block;}',
                 '.badge-ok{background:#dcfce7;color:#166534;}',
                 '.badge-soon{background:#fef3c7;color:#92400e;}',
                 '.badge-exp{background:#fee2e2;color:#991b1b;}',
+                '.btn-history{width:24px;height:24px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:12px;padding:0;transition:all .15s;}',
+                '.btn-history.has-mov{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;}',
+                '.btn-history.has-mov:hover{background:#dbeafe;transform:scale(1.06);}',
+                '.btn-history.no-mov{border:1px solid #f1f5f9;background:transparent;color:#cbd5e1;opacity:.55;}',
+                '.btn-history.no-mov:hover{opacity:1;border-color:#94a3b8;}',
+                '.modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;}',
+                '.modal-box{background:#fff;width:100%;max-width:580px;border-radius:18px;padding:22px;box-shadow:0 15px 40px rgba(0,0,0,.25);max-height:82vh;display:flex;flex-direction:column;position:relative;}',
+                '.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #e2e8f0;}',
+                '.modal-header h3{margin:0;color:#1e293b;font-size:18px;}',
+                '.modal-close{position:absolute;top:12px;left:12px;border:none;background:transparent;width:28px;height:28px;border-radius:50%;font-size:18px;cursor:pointer;color:#475569;}',
+                '.modal-body{overflow-y:auto;}',
+                '.hist-table{width:100%;border-collapse:collapse;font-size:13.5px;}',
+                '.hist-table th{background:#f1f5f9;padding:10px;color:#334155;border-bottom:1px solid #cbd5e1;}',
+                '.hist-table td{padding:9px;border-bottom:1px solid #f1f5f9;}',
                 '@@media print{',
                 'body{background:#fff;padding:0;}',
                 '.container{box-shadow:none;border-radius:0;}',
-                '.toolbar{display:none!important;}',
+                '.toolbar,.no-print,.modal-overlay{display:none!important;}',
                 '.table-wrap{max-height:none!important;overflow:visible!important;}',
                 '.th-dept-select{border:none;background:transparent;appearance:none;-webkit-appearance:none;padding:0;}',
                 'thead{display:table-header-group;}',
@@ -838,14 +928,20 @@
                 '<div class="stat-box" style="color:#fde047;" onclick="filterByStatus(\'soon\')">פג תוקף בקרוב: ' + soonCount + '</div>',
                 '<div class="stat-box" style="color:#fca5a5;" onclick="filterByStatus(\'exp\')">פג תוקף: ' + expiredCount + '</div>',
                 '</div></div>',
-                '<div class="toolbar"><input class="search-box" id="filterInput" placeholder="חיפוש  (שם, לוחית רישוי, ת&quot;ז, טלפון או מחלקה)..." oninput="applyFilters()">',
+                '<div class="toolbar"><input class="search-box" id="filterInput" placeholder="חיפוש (שם, לוחית רישוי, ת&quot;ז, טלפון או מחלקה)..." oninput="applyFilters()">',
                 '<div class="active-filter-tag" id="deptTag"><span id="deptTagText"></span><button onclick="filterByDept(\'\')" title="נקה סינון מחלקה">✕</button></div>',
                 '<button class="print-btn" onclick="window.print()">הדפסה / שמירה כ-PDF</button></div>',
                 '<div class="table-wrap"><table id="membersTable"><thead><tr>',
-                '<th>שם מלא</th><th>תעודת זהות</th><th>טלפון</th><th>מספרי רכב</th><th>תוקף מנוי</th>',
-                '<th><select class="th-dept-select" id="deptHeaderSelect" onchange="filterByDept(this.value)">' + deptOptionsHtml + '</select></th>',
+                '<th style="width:20%;">שם מלא</th><th style="width:12%;">תעודת זהות</th><th style="width:13%;">טלפון</th><th style="width:18%;">מספרי רכב</th><th style="width:12%;">תוקף מנוי</th>',
+                '<th class="no-print" style="width:9%;">מעברים</th>',
+                '<th style="width:16%;"><select class="th-dept-select" id="deptHeaderSelect" onchange="filterByDept(this.value)">' + deptOptionsHtml + '</select></th>',
                 '</tr></thead><tbody>' + tableRows + '</tbody></table></div></div>',
+                '<div class="modal-overlay" id="historyModal" onclick="if(event.target===this)closeHistory()">',
+                '<div class="modal-box"><div class="modal-header"><h3 id="historyTitle">היסטוריית מעברים</h3>',
+                '<button class="modal-close" onclick="closeHistory()">✕</button></div>',
+                '<div class="modal-body" id="historyBody"></div></div></div>',
                 '<script>',
+                'const HISTORY_DATA=' + safeJsonForScript + ';',
                 'let currentStatus="all";let currentDept="";',
                 'function applyFilters(){',
                 'const q=document.getElementById("filterInput").value.toLowerCase();',
@@ -853,6 +949,12 @@
                 'const matchText=r.textContent.toLowerCase().includes(q);',
                 'const matchStatus=(currentStatus==="all"||r.dataset.status===currentStatus);',
                 'const matchDept=(!currentDept||r.dataset.dept===currentDept);',
+
+
+
+
+
+
                 'r.style.display=(matchText&&matchStatus&&matchDept)?"":"none";',
                 '});}',
                 'function filterByStatus(st){currentStatus=st;applyFilters();}',
@@ -864,6 +966,17 @@
                 'else{tag.style.display="none";}',
                 'applyFilters();}',
                 'function resetAllFilters(){currentStatus="all";currentDept="";document.getElementById("filterInput").value="";document.getElementById("deptHeaderSelect").value="";document.getElementById("deptTag").style.display="none";applyFilters();}',
+                'function openHistory(idx){',
+                'const entry=HISTORY_DATA[idx]||{name:"מנוי",movements:[]};',
+                'document.getElementById("historyTitle").textContent="מעברים במחסום - "+entry.name;',
+                'const body=document.getElementById("historyBody");',
+                'if(!entry.movements||entry.movements.length===0){body.innerHTML="<p style=\'padding:16px;color:#64748b;\'>לא נמצאו מעברים במחסום עבור מנוי זה</p>";}',
+                'else{',
+                'let html="<table class=\'hist-table\'><thead><tr><th>תאריך ושעה</th><th>מחסום</th><th>מספר רכב</th></tr></thead><tbody>";',
+                'entry.movements.forEach(m=>{html+="<tr><td>"+(m.movementTime||"")+"</td><td style=\'font-weight:600;color:#0b5ed7;\'>"+(m.gateName||"")+"</td><td style=\'font-weight:700;\'>"+(m.carNumber||"")+"</td></tr>";});',
+                'html+="</tbody></table>";body.innerHTML=html;}',
+                'document.getElementById("historyModal").style.display="flex";}',
+                'function closeHistory(){document.getElementById("historyModal").style.display="none";}',
                 '<\/script></body></html>'
             ];
 
@@ -878,9 +991,6 @@
             alert('שגיאת תקשורת מול השרת בעת הייצוא');
         }
     }
-
-
-
 
 
 
@@ -939,6 +1049,11 @@
     async function saveMember() {
         const status = document.getElementById('newMemberStatus');
         const carNumber = document.getElementById('LP').value.trim();
+
+       if (typeof learnRemovedCars === 'function' && lastParsedSnapshot) {
+    learnRemovedCars(lastParsedSnapshot.cars, carNumber);
+}
+ 
         if (carNumber.length < 1) {
             status.className = 'status err';
             status.style.background = '';
@@ -1305,3 +1420,4 @@
         }
     }
 </script>
+<script src="~/js/smart-mail.js"></script>

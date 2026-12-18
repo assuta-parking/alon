@@ -679,13 +679,20 @@ app.MapGet("/member-movements", async (string registeredMemberId, IConfiguration
 
 
 
+
+
+
+
+
+
 app.MapGet("/export-members", async (IConfiguration configuration, ILoggerFactory loggerFactory) =>
 {
     var logger = loggerFactory.CreateLogger("ExportMembers");
     string cs = configuration.GetConnectionString("LprConnection") ?? "";
 
-    const string sql = @"
+    const string membersSql = @"
 SELECT
+    rm.RegisteredMemberId,
     v.Name,
     v.LastName,
     v.IdNumber,
@@ -728,28 +735,87 @@ GROUP BY
 HAVING COUNT(rc.CarId) > 0
 ORDER BY d.Name COLLATE Hebrew_CI_AS ASC, v.Name COLLATE Hebrew_CI_AS ASC";
 
-    List<object> results = new();
+    const string movementsSql = @"
+WITH RankedMovements AS (
+    SELECT
+        rm.RegisteredMemberId,
+        CONVERT(varchar(16), t.StartTime, 103) + ' ' + CONVERT(varchar(5), t.StartTime, 108) AS MovementTime,
+        sp.PathName +
+            CASE
+                WHEN sp.PathName IN ('EN21', 'EN22') THEN N' (כניסה)'
+                WHEN sp.PathName = 'EN31' THEN N' (VIP פנימי)'
+                WHEN sp.PathName IN ('EX41', 'EX42') THEN N' (יציאה)'
+                ELSE N''
+            END AS GateName,
+        CAST(rcMember.CarNumber AS varchar(20)) AS CarNumber,
+        ROW_NUMBER() OVER (PARTITION BY rm.RegisteredMemberId ORDER BY t.StartTime DESC) AS rn
+    FROM CarMovementTransactions t
+    JOIN SitePaths sp ON sp.PathId = t.PathId AND sp.PathName IN ('EN21', 'EN22', 'EN31', 'EX41', 'EX42')
+    JOIN RegisteredCars rcAll ON rcAll.CarId = t.CarId
+    JOIN RegisteredCars rcMember ON rcMember.CarNumber = rcAll.CarNumber AND rcMember.IsDeleted = 0
+    JOIN AuthorizedVisitors av ON av.VisitorId = rcMember.VisitorId
+    JOIN RegisteredMembers rm ON rm.AuthorizedVisitorId = av.AuthorizedVisitorId AND rm.IsDeleted = 0
+    WHERE t.StartTime IS NOT NULL
+)
+SELECT RegisteredMemberId, MovementTime, GateName, CarNumber
+FROM RankedMovements
+WHERE rn <= 10
+ORDER BY RegisteredMemberId, rn";
 
     try
     {
         using SqlConnection connection = new(cs);
         await connection.OpenAsync();
 
-        using SqlCommand command = new(sql, connection);
-        using SqlDataReader reader = await command.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
+        var movementsByMember = new Dictionary<string, List<object>>();
+        try
         {
-            results.Add(new
+            using SqlCommand movCmd = new(movementsSql, connection);
+            movCmd.CommandTimeout = 90;
+            using SqlDataReader movReader = await movCmd.ExecuteReaderAsync();
+            while (await movReader.ReadAsync())
             {
-                name = reader.IsDBNull(0) ? "" : reader.GetString(0),
-                lastName = reader.IsDBNull(1) ? "" : reader.GetString(1),
-                idNumber = reader.IsDBNull(2) ? "" : reader.GetValue(2).ToString(),
-                phoneNumber = reader.IsDBNull(3) ? "" : reader.GetString(3),
-                cars = reader.IsDBNull(4) ? "" : reader.GetString(4),
-                departmentName = reader.IsDBNull(5) ? "" : reader.GetString(5),
-                membershipEndDate = reader.IsDBNull(6) ? "" : reader.GetString(6)
-            });
+                string mId = movReader.GetValue(0).ToString() ?? "";
+                if (!movementsByMember.TryGetValue(mId, out var list))
+                {
+                    list = new List<object>();
+                    movementsByMember[mId] = list;
+                }
+                list.Add(new
+                {
+                    movementTime = movReader.IsDBNull(1) ? "" : movReader.GetString(1),
+                    gateName = movReader.IsDBNull(2) ? "" : movReader.GetString(2),
+                    carNumber = movReader.IsDBNull(3) ? "" : movReader.GetString(3)
+                });
+            }
+        }
+        catch (Exception movEx)
+        {
+            logger.LogWarning(movEx, "Movements query skipped during export");
+        }
+
+        List<object> results = new();
+        using (SqlCommand command = new(membersSql, connection))
+        {
+            command.CommandTimeout = 60;
+            using SqlDataReader reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                string mId = reader.GetValue(0).ToString() ?? "";
+                movementsByMember.TryGetValue(mId, out var memberMovements);
+
+                results.Add(new
+                {
+                    name = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                    lastName = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                    idNumber = reader.IsDBNull(3) ? "" : reader.GetValue(3).ToString(),
+                    phoneNumber = reader.IsDBNull(4) ? "" : reader.GetString(4),
+                    cars = reader.IsDBNull(5) ? "" : reader.GetString(5),
+                    departmentName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                    membershipEndDate = reader.IsDBNull(7) ? "" : reader.GetString(7),
+                    movementsJson = System.Text.Json.JsonSerializer.Serialize(memberMovements ?? new List<object>())
+                });
+            }
         }
 
         return Results.Json(results);
@@ -760,6 +826,95 @@ ORDER BY d.Name COLLATE Hebrew_CI_AS ASC, v.Name COLLATE Hebrew_CI_AS ASC";
         return Results.Problem("שגיאה בייצוא הנתונים: " + ex.Message);
     }
 });
+
+
+
+
+// קוד של AI
+
+
+
+
+app.MapPost("/smart-parse-check", async (
+    SmartCheckRequest req,
+    IConfiguration configuration) =>
+{
+    string cs = configuration.GetConnectionString("LprConnection") ?? "";
+    using SqlConnection connection = new(cs);
+    await connection.OpenAsync();
+
+    var conditions = new List<string>();
+    using SqlCommand cmd = new();
+    cmd.Connection = connection;
+
+    if (!string.IsNullOrWhiteSpace(req.CarNumber))
+    {
+        conditions.Add(@"EXISTS (
+            SELECT 1 FROM RegisteredCars rc
+            WHERE rc.VisitorId = av.VisitorId AND rc.IsDeleted = 0 AND rc.Active = 1
+              AND REPLACE(CAST(rc.CarNumber AS varchar(20)), '-', '') = @car
+        )");
+        cmd.Parameters.AddWithValue("@car", req.CarNumber.Replace("-", "").Trim());
+    }
+
+    if (!string.IsNullOrWhiteSpace(req.IdNumber))
+    {
+        conditions.Add("LTRIM(RTRIM(v.IdNumber)) = @tz");
+        cmd.Parameters.AddWithValue("@tz", req.IdNumber.Trim());
+    }
+
+    if (!string.IsNullOrWhiteSpace(req.FullName) && req.FullName.Length >= 3)
+    {
+        conditions.Add("(LTRIM(RTRIM(ISNULL(v.Name,'') + ' ' + ISNULL(v.LastName,''))) LIKE @name)");
+        cmd.Parameters.AddWithValue("@name", "%" + req.FullName.Trim() + "%");
+    }
+
+    if (conditions.Count == 0)
+        return Results.Json(new { found = false });
+
+    cmd.CommandText = $@"
+        SELECT TOP 5
+            rm.RegisteredMemberId,
+            rm.DepartmentId,
+            v.Name,
+            v.LastName,
+            v.IdNumber,
+            v.PhoneNumber1,
+            d.Name AS DepartmentName,
+            (SELECT STRING_AGG(CAST(rc2.CarNumber AS varchar(20)), ', ')
+             FROM RegisteredCars rc2
+             WHERE rc2.VisitorId = av.VisitorId AND rc2.IsDeleted = 0 AND rc2.Active = 1) AS Cars,
+            CONVERT(varchar(10), COALESCE(saa.EndTime, (SELECT MIN(EndDate) FROM RegisteredCars WHERE VisitorId = av.VisitorId AND IsDeleted = 0)), 103) AS MembershipEndDate
+        FROM RegisteredMembers rm
+        JOIN Departments d ON d.DepartmentId = rm.DepartmentId
+        JOIN AuthorizedVisitors av ON av.AuthorizedVisitorId = rm.AuthorizedVisitorId
+        JOIN Visitors v ON v.VisitorId = av.VisitorId
+        LEFT JOIN SingleAccessAuthorizations saa ON saa.SingleAccessAuthorizationId = av.SingleAccessAuthorizationId
+        WHERE rm.IsDeleted = 0 AND ({string.Join(" OR ", conditions)})";
+
+    var matches = new List<object>();
+    using var reader = await cmd.ExecuteReaderAsync();
+    while (await reader.ReadAsync())
+    {
+        matches.Add(new
+        {
+            registeredMemberId = reader.GetValue(0).ToString(),
+            departmentId = reader.GetValue(1).ToString(),
+            name = reader.IsDBNull(2) ? "" : reader.GetString(2),
+            lastName = reader.IsDBNull(3) ? "" : reader.GetString(3),
+            idNumber = reader.IsDBNull(4) ? "" : reader.GetValue(4).ToString(),
+            phoneNumber = reader.IsDBNull(5) ? "" : reader.GetString(5),
+            departmentName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+            cars = reader.IsDBNull(7) ? "" : reader.GetString(7),
+            membershipEndDate = reader.IsDBNull(8) ? "" : reader.GetString(8)
+        });
+    }
+
+    return Results.Json(new { found = matches.Count > 0, matches });
+});
+
+
+
 
 app.Run();
 
@@ -777,6 +932,7 @@ record DeleteLprMemberRequest(string RegisteredMemberId);
 
 
 // זה נוסף מהעתקה שלא מחלונית העתקה הרגילה בצאט
+record SmartCheckRequest(string? FullName, string? IdNumber, string? CarNumber);
 
 
 
